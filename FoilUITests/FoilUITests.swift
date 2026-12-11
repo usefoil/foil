@@ -920,6 +920,36 @@ final class FoilUITests: XCTestCase {
         XCTAssertTrue(staticTextLabelOrValueContaining("Open Microphone privacy").waitForExistence(timeout: 2), app.debugDescription)
     }
 
+    func testRecordingInputFailureOffersMacMicrophoneInsteadOfPrivacySettings() {
+        launchApp(arguments: ["--ui-testing", "--reset-defaults", "--seed-setup-ready", "--seed-recording-input-failure"])
+
+        let message = "Couldn’t start the microphone on AirPods."
+        XCTAssertTrue(staticTextLabelOrValueContaining(message).waitForExistence(timeout: 2), app.debugDescription)
+        XCTAssertFalse(staticTextLabelOrValueContaining("Allow microphone access").exists, app.debugDescription)
+
+        let useMacMicrophone = app.buttons["Use Mac Microphone"]
+        XCTAssertTrue(useMacMicrophone.isHittable, app.debugDescription)
+        useMacMicrophone.click()
+
+        XCTAssertTrue(staticTextLabelOrValueContaining("Foil will use MacBook Pro Microphone for the next recording.")
+            .waitForExistence(timeout: 2), app.debugDescription)
+        XCTAssertFalse(staticTextLabelOrValueContaining(message).exists, app.debugDescription)
+        XCTAssertFalse(useMacMicrophone.exists, app.debugDescription)
+    }
+
+    func testRetryMicrophoneShowsEmptyCaptureResult() {
+        launchApp(arguments: ["--ui-testing", "--reset-defaults", "--seed-setup-ready", "--seed-recording-input-failure"])
+
+        let retry = app.buttons["Retry AirPods"]
+        XCTAssertTrue(retry.isHittable, app.debugDescription)
+        retry.click()
+
+        let message = "No audio captured. Check the selected input and try again."
+        XCTAssertTrue(staticTextLabelOrValueContaining(message).waitForExistence(timeout: 2), app.debugDescription)
+        XCTAssertFalse(staticTextLabelOrValueContaining("Couldn’t start the microphone on AirPods.").exists, app.debugDescription)
+        XCTAssertFalse(retry.exists, app.debugDescription)
+    }
+
     func testUnknownSetupStateDoesNotShowReadySession() {
         launchApp(arguments: [
             "--ui-testing",

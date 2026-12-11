@@ -204,7 +204,7 @@ enum DiagnosticLog {
             "- Recording Mode: \(appState.recordingMode.rawValue)",
             "- Hotkey: \(appState.hotkeyChoice.label)",
             "- Audio Format: \(appState.selectedAudioFormat.rawValue)",
-            "- Input Device UID: \(redacted(appState.selectedInputDeviceUID ?? "System Default"))",
+            "- Input Device UID: \(redacted(appState.recordingInputPreferenceDescription))",
             "- Input Device Transport: \(effectiveInputTransportDescription(appState))",
             "- Other Audio While Recording: \(appState.otherAudioPolicyDiagnosticDescription)",
             "- Transcript Processing: \(appState.effectiveTranscriptProcessingMode.rawValue)",

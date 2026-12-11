@@ -113,6 +113,7 @@ final class AppState {
         case retry
         case openAccessibility
         case openMicrophone
+        case openRecordingSettings
         case addKey
         case pasteAgain
         case copy
@@ -121,6 +122,7 @@ final class AppState {
             switch self {
             case .retry: "Retry"
             case .openAccessibility, .openMicrophone: "Open"
+            case .openRecordingSettings: "Recording Settings"
             case .addKey: "Add Key"
             case .pasteAgain: "Again"
             case .copy: "Copy"
@@ -155,6 +157,7 @@ final class AppState {
     var floatingStatusDismissed = false
     var accessibilityState: PermissionState = .unknown
     var microphoneState: PermissionState = .unknown
+    private(set) var recordingInputFailure: RecordingInputFailure?
     var apiKeyState: PermissionState = .unknown
     var setupCheckState: SetupCheckState = .idle
     var setupCheckSuccessDetail = "Ready to record"
@@ -778,6 +781,24 @@ final class AppState {
         didSet { Self.defaults.set(customHotkeyLabel, forKey: "customHotkeyLabel") }
     }
 
+    struct RecordingInputFailure {
+        let device: AudioRecorder.AudioDevice?
+        let builtInMicrophone: AudioRecorder.AudioDevice?
+
+        var message: String {
+            if let device { return "Couldn’t start the microphone on \(device.name)." }
+            return "Couldn’t start the microphone."
+        }
+
+        var retryTitle: String {
+            device.map { "Retry \($0.name)" } ?? "Retry microphone"
+        }
+    }
+
+    var recordingInputPreferenceDescription: String {
+        selectedInputDeviceUID ?? "Automatic"
+    }
+
     var selectedInputDeviceUID: String? {
         didSet {
             if let uid = selectedInputDeviceUID {
@@ -785,6 +806,7 @@ final class AppState {
             } else {
                 Self.defaults.removeObject(forKey: "selectedInputDeviceUID")
             }
+            if oldValue != selectedInputDeviceUID { recordingInputSelectionDidChange() }
         }
     }
 
@@ -1694,7 +1716,7 @@ final class AppState {
     }
 
     var canStartRecordingControl: Bool {
-        status == .idle && isSetupReady
+        status == .idle && isSetupReady && !isSetupCheckRunning
     }
 
     var canStopRecordingControl: Bool {
@@ -1875,6 +1897,16 @@ final class AppState {
         case .transcribing:
             return transcriptionSessionPresentation()
         case .error(let message):
+            if recordingInputFailure?.message == message {
+                return SessionPresentation(
+                    title: message,
+                    detail: "Retry or choose another microphone",
+                    timerText: nil,
+                    systemImage: "mic.slash",
+                    tone: .warning,
+                    primaryAction: nil
+                )
+            }
             return SessionPresentation(
                 title: message,
                 detail: errorDetail(for: message, hasRetryableFailure: hasRetryableFailure),
@@ -1935,7 +1967,8 @@ final class AppState {
                 timerText: nil,
                 systemImage: "exclamationmark.triangle.fill",
                 tone: .warning,
-                primaryAction: .openMicrophone
+                primaryAction: microphoneState == .needsAction(Self.noMicrophoneDetectedMessage)
+                    ? .openRecordingSettings : .openMicrophone
             )
         }
         if apiKeyState != .ready {
@@ -1964,6 +1997,8 @@ final class AppState {
     }
 
     private func setupFailureDetail(for message: String) -> String {
+        if recordingInputFailure?.message == message { return message }
+        if message == Self.noMicrophoneDetectedMessage { return "Connect a microphone and try again" }
         if message.localizedCaseInsensitiveContains("local whisper.cpp") {
             return "Start whisper-server on 127.0.0.1:8080, then run setup check again"
         }
@@ -1983,6 +2018,8 @@ final class AppState {
     }
 
     private func setupFailureAction(for message: String) -> SessionAction? {
+        if recordingInputFailure?.message == message { return nil }
+        if message == Self.noMicrophoneDetectedMessage { return .openRecordingSettings }
         if message.localizedCaseInsensitiveContains("api key") {
             return .addKey
         }
@@ -2033,7 +2070,7 @@ final class AppState {
                 return "Connect or select a working microphone before recording"
             }
             if message == Self.selectedMicrophoneUnavailableMessage {
-                return "Choose System Default or another available input before recording"
+                return "Choose Automatic or another available input before recording"
             }
             if message == Self.microphonePromptTimedOutMessage {
                 return Self.microphonePromptTimedOutMessage
@@ -2088,6 +2125,7 @@ final class AppState {
     }
 
     private func errorDetail(for message: String, hasRetryableFailure: Bool) -> String {
+        if message == Self.noMicrophoneDetectedMessage { return "Connect a microphone and try again" }
         if message.localizedCaseInsensitiveContains("cannot reach local whisper.cpp")
             || message.localizedCaseInsensitiveContains("could not reach local whisper.cpp") {
             return "Start whisper-server on 127.0.0.1:8080, then try again"
@@ -2122,6 +2160,7 @@ final class AppState {
     }
 
     private func errorAction(for message: String, hasRetryableFailure: Bool) -> SessionAction? {
+        if message == Self.noMicrophoneDetectedMessage { return .openRecordingSettings }
         if message.localizedCaseInsensitiveContains("api key") {
             return .addKey
         }
@@ -2857,6 +2896,60 @@ final class AppState {
         microphoneState = isReady ? .ready : .needsAction(message)
     }
 
+    @discardableResult
+    func recordInputStartFailure(
+        device: AudioRecorder.AudioDevice?,
+        authorizationStatus: AVAuthorizationStatus,
+        availableInputs: [AudioRecorder.AudioDevice]
+    ) -> String {
+        switch authorizationStatus {
+        case .denied, .restricted:
+            clearRecordingInputFailure()
+            let message = "Allow microphone access"
+            updateMicrophoneState(isReady: false, message: message)
+            return message
+        case .notDetermined:
+            clearRecordingInputFailure()
+            microphoneState = .unknown
+            return "Check microphone access"
+        default:
+            break
+        }
+
+        guard !availableInputs.isEmpty else {
+            clearRecordingInputFailure()
+            let message = Self.noMicrophoneDetectedMessage
+            updateMicrophoneState(isReady: false, message: message)
+            return message
+        }
+
+        let fallback = availableInputs.first { $0.transport == .builtIn && $0.uid != device?.uid }
+        if authorizationStatus == .authorized { updateMicrophoneState(isReady: true) }
+        let failure = RecordingInputFailure(device: device, builtInMicrophone: fallback)
+        recordingInputFailure = failure
+        return failure.message
+    }
+
+    func useBuiltInMicrophoneAfterFailure() {
+        guard !isSetupCheckRunning, let device = recordingInputFailure?.builtInMicrophone else { return }
+        selectedInputDeviceUID = device.uid
+        clearRecordingInputFailure()
+        feedbackMessage = "Foil will use \(device.name) for the next recording."
+    }
+
+    func clearRecordingInputFailure() {
+        guard let failure = recordingInputFailure else { return }
+        recordingInputFailure = nil
+        if status == .error(failure.message) { clearError() }
+        if feedbackMessage == failure.message { feedbackMessage = nil }
+        if setupCheckState == .failed(failure.message) { setupCheckState = .idle }
+    }
+
+    private func recordingInputSelectionDidChange() {
+        clearRecordingInputFailure()
+        if case .passed = setupCheckState { setupCheckState = .idle }
+    }
+
     func applySetupHealth(
         accessibilityTrusted: Bool,
         microphoneAuthorizationStatus: AVAuthorizationStatus
@@ -2869,8 +2962,10 @@ final class AppState {
         case .authorized:
             updateMicrophoneState(isReady: true)
         case .denied, .restricted:
+            clearRecordingInputFailure()
             updateMicrophoneState(isReady: false, message: "Allow microphone access")
         case .notDetermined:
+            clearRecordingInputFailure()
             microphoneState = .unknown
         @unknown default:
             microphoneState = .unknown

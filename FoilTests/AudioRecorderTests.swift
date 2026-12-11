@@ -376,6 +376,27 @@ final class AudioRecorderTests: XCTestCase {
         XCTAssertTrue(decision.shouldSetDefaultInput)
     }
 
+    func testBluetoothOnlyInputRemainsSelectableAndUsesTheExistingDefaultRoute() {
+        let airPods = makeDevice(id: 10, uid: "airpods", name: "AirPods", transport: .bluetooth)
+        let aggregate = makeDevice(id: 20, uid: "aggregate", name: "Aggregate Device", transport: .aggregate)
+        let loopback = makeDevice(id: 30, uid: "loopback", name: "System Audio Loopback", transport: .virtual)
+        let devices = [airPods, aggregate, loopback]
+
+        let decision = AudioRecorder.inputPreparationDecision(
+            selectedUID: airPods.uid,
+            devices: devices,
+            defaultInputDeviceID: airPods.id
+        )
+
+        XCTAssertEqual(decision.effectiveDevice, airPods)
+        XCTAssertNil(decision.device)
+        XCTAssertFalse(decision.shouldSetDefaultInput)
+        XCTAssertEqual(AudioRecorder.selectableInputDevices(from: devices), devices)
+        XCTAssertEqual(AudioRecorder.inputPreparationDecision(
+            selectedUID: loopback.uid, devices: devices, defaultInputDeviceID: airPods.id
+        ).effectiveDevice, loopback)
+    }
+
     func testInputPreparationResultMarksDefaultInputChangeAfterSuccessfulSwitch() {
         let airPods = makeDevice(id: 10, uid: "airpods", name: "AirPods", transport: .bluetooth)
         let builtIn = makeDevice(id: 20, uid: "built-in", name: "MacBook Microphone", transport: .builtIn)
@@ -413,19 +434,46 @@ final class AudioRecorderTests: XCTestCase {
         XCTAssertTrue(decision.shouldSetDefaultInput)
     }
 
-    func testInputPreparationPreservesExplicitBluetoothSelection() {
+    func testSavedBluetoothSelectionUsesTheSameProtectedRouteAsAutomatic() {
         let airPods = makeDevice(id: 10, uid: "airpods", name: "AirPods", transport: .bluetooth)
         let builtIn = makeDevice(id: 20, uid: "built-in", name: "MacBook Microphone", transport: .builtIn)
 
-        let decision = AudioRecorder.inputPreparationDecision(
+        let firstRecording = AudioRecorder.inputPreparationDecision(
             selectedUID: airPods.uid,
             devices: [airPods, builtIn],
             defaultInputDeviceID: airPods.id
         )
 
+        XCTAssertEqual(firstRecording.reason, .avoidBluetoothSelection)
+        XCTAssertEqual(firstRecording.device, builtIn)
+        XCTAssertTrue(firstRecording.shouldSetDefaultInput)
+
+        let nextRecording = AudioRecorder.inputPreparationDecision(
+            selectedUID: airPods.uid,
+            devices: [airPods, builtIn],
+            defaultInputDeviceID: builtIn.id
+        )
+
+        XCTAssertEqual(nextRecording.reason, .avoidBluetoothSelection)
+        XCTAssertEqual(nextRecording.effectiveDevice, builtIn)
+        XCTAssertNil(nextRecording.device)
+        XCTAssertFalse(nextRecording.shouldSetDefaultInput)
+    }
+
+    func testPlaybackProtectionKeepsWiredSelectionsAndHidesBluetoothChoices() {
+        let airPods = makeDevice(id: 10, uid: "airpods", name: "AirPods", transport: .bluetoothLE)
+        let builtIn = makeDevice(id: 20, uid: "built-in", name: "MacBook Microphone", transport: .builtIn)
+        let usb = makeDevice(id: 30, uid: "usb", name: "USB Microphone", transport: .usb)
+        let devices = [airPods, builtIn, usb]
+
+        XCTAssertEqual(AudioRecorder.selectableInputDevices(from: devices), [builtIn, usb])
+        let decision = AudioRecorder.inputPreparationDecision(
+            selectedUID: usb.uid,
+            devices: devices,
+            defaultInputDeviceID: airPods.id
+        )
         XCTAssertEqual(decision.reason, .explicitSelection)
-        XCTAssertEqual(decision.device, airPods)
-        XCTAssertTrue(decision.shouldSetDefaultInput)
+        XCTAssertEqual(decision.effectiveDevice, usb)
     }
 
     func testInputPreparationKeepsNonBluetoothSystemDefault() {

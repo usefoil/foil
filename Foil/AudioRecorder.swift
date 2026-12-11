@@ -85,7 +85,6 @@ final class AudioRecorder: @unchecked Sendable {
         }
 
         let engine = AVAudioEngine()
-        audioEngine = engine
         resetCapturedState()
 
         let inputNode = engine.inputNode
@@ -131,7 +130,7 @@ final class AudioRecorder: @unchecked Sendable {
             "AudioRecorder: recording route \(Self.audioRouteDescription(input: Self.audioRouteDevice(for: deviceID ?? Self.defaultInputDeviceID()), output: Self.audioRouteDevice(for: Self.defaultOutputDeviceID())))"
         )
 
-        guard let targetFormat = Self.pcmFormat else {
+        guard hwFormat.sampleRate > 0, hwFormat.channelCount > 0, let targetFormat = Self.pcmFormat else {
             throw RecordingError.audioFormatUnavailable
         }
         inputNode.installTap(onBus: 0, bufferSize: 4096, format: nil) { [weak self] buffer, _ in
@@ -169,7 +168,15 @@ final class AudioRecorder: @unchecked Sendable {
             }
         }
 
-        try engine.start()
+        do {
+            try engine.start()
+        } catch {
+            inputNode.removeTap(onBus: 0)
+            engine.stop()
+            resetCapturedState()
+            throw error
+        }
+        audioEngine = engine
     }
 
     /// Stops recording and encodes captured audio in the given format.
@@ -453,6 +460,7 @@ final class AudioRecorder: @unchecked Sendable {
         case noInputDevices
         case noSystemDefaultFallback
         case avoidBluetoothDefault
+        case avoidBluetoothSelection
         case bluetoothDefaultWithoutFallback
     }
 
@@ -462,11 +470,20 @@ final class AudioRecorder: @unchecked Sendable {
         let reason: InputPreparationReason
         let defaultDevice: AudioDevice?
         let defaultDeviceID: AudioDeviceID?
+
+        var effectiveDevice: AudioDevice? { device ?? defaultDevice }
     }
 
     struct InputPreparationResult: Equatable {
         let deviceID: AudioDeviceID?
         let didChangeDefaultInput: Bool
+        let effectiveDevice: AudioDevice?
+
+        init(deviceID: AudioDeviceID?, didChangeDefaultInput: Bool, effectiveDevice: AudioDevice? = nil) {
+            self.deviceID = deviceID
+            self.didChangeDefaultInput = didChangeDefaultInput
+            self.effectiveDevice = effectiveDevice
+        }
     }
 
     static func availableInputDevices() -> [AudioDevice] {
@@ -546,7 +563,7 @@ final class AudioRecorder: @unchecked Sendable {
             var uidSize = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
             let uidStatus = AudioObjectGetPropertyData(deviceID, &uidAddress, 0, nil, &uidSize, &uidRef)
             let deviceUID = uidStatus == noErr ? (uidRef?.takeRetainedValue() as String? ?? "") : ""
-            guard !deviceUID.isEmpty else { continue }
+            guard !deviceUID.isEmpty, !deviceUID.hasPrefix("CADefaultDeviceAggregate-") else { continue }
 
             inputDevices.append(AudioDevice(
                 id: deviceID,
@@ -562,13 +579,12 @@ final class AudioRecorder: @unchecked Sendable {
 
     static func effectiveInputDevice(forUID uid: String?) -> AudioDevice? {
         let devices = availableInputDevices()
-        if let uid {
-            return devices.first { $0.uid == uid }
-        }
-        guard let defaultID = defaultInputDeviceID() else {
+        if let uid, !devices.contains(where: { $0.uid == uid }) {
             return nil
         }
-        return devices.first { $0.id == defaultID }
+        return inputPreparationDecision(
+            selectedUID: uid, devices: devices, defaultInputDeviceID: defaultInputDeviceID()
+        ).effectiveDevice
     }
 
     /// Resolves a stable device UID to the current AudioDeviceID, or nil if not found.
@@ -583,8 +599,8 @@ final class AudioRecorder: @unchecked Sendable {
     /// system default input remains on the headset. When the user explicitly
     /// selects an input device, align the system default input just before
     /// recording starts so AirPods can remain output-only with a built-in mic.
-    /// When System Default points at a Bluetooth microphone, prefer a non-Bluetooth
-    /// mic for recording so playback can stay on the high-quality output route.
+    /// Prefer a non-Bluetooth mic whenever the requested input is Bluetooth so
+    /// playback can stay on the high-quality output route.
     static func prepareInputDeviceForRecording(selectedUID uid: String?) -> AudioDeviceID? {
         prepareInputRouteForRecording(selectedUID: uid).deviceID
     }
@@ -593,7 +609,7 @@ final class AudioRecorder: @unchecked Sendable {
         let devices = availableInputDevices()
         let defaultBeforeID = defaultInputDeviceID()
         DiagnosticLog.write(
-            "AudioRecorder: available input devices selectedUID=\(uid ?? "systemDefault") devices=\(inputDevicesDescription(devices))"
+            "AudioRecorder: available input devices selectedUID=\(uid ?? "automatic") devices=\(inputDevicesDescription(devices))"
         )
         let decision = inputPreparationDecision(
             selectedUID: uid,
@@ -603,10 +619,14 @@ final class AudioRecorder: @unchecked Sendable {
         DiagnosticLog.write("AudioRecorder: input policy \(inputPolicyDescription(decision))")
 
         guard let selectedDevice = decision.device else {
-            return InputPreparationResult(deviceID: nil, didChangeDefaultInput: false)
+            return InputPreparationResult(
+                deviceID: nil, didChangeDefaultInput: false, effectiveDevice: decision.effectiveDevice
+            )
         }
         guard decision.shouldSetDefaultInput else {
-            return InputPreparationResult(deviceID: selectedDevice.id, didChangeDefaultInput: false)
+            return InputPreparationResult(
+                deviceID: selectedDevice.id, didChangeDefaultInput: false, effectiveDevice: selectedDevice
+            )
         }
 
         DiagnosticLog.write(
@@ -638,7 +658,8 @@ final class AudioRecorder: @unchecked Sendable {
             deviceID: selectedDevice.id,
             didChangeDefaultInput: setStatus == noErr
                 && decision.defaultDeviceID != selectedDevice.id
-                && defaultAfterID == selectedDevice.id
+                && defaultAfterID == selectedDevice.id,
+            effectiveDevice: selectedDevice
         )
     }
 
@@ -648,9 +669,33 @@ final class AudioRecorder: @unchecked Sendable {
         defaultInputDeviceID: AudioDeviceID?
     ) -> InputPreparationDecision {
         let defaultDevice = defaultInputDeviceID.flatMap { id in devices.first { $0.id == id } }
+        let preferredNonBluetooth = preferredNonBluetoothInputDevice(from: devices)
 
         if let uid {
             if let selectedDevice = devices.first(where: { $0.uid == uid }) {
+                if selectedDevice.transport.isBluetooth {
+                    if let preferredNonBluetooth {
+                        let fallback = defaultDevice.flatMap { isKnownNonBluetoothInput($0) ? $0 : nil }
+                            ?? preferredNonBluetooth
+                        let needsSwitch = fallback.id != defaultInputDeviceID
+                        return InputPreparationDecision(
+                            device: needsSwitch ? fallback : nil,
+                            shouldSetDefaultInput: needsSwitch,
+                            reason: .avoidBluetoothSelection,
+                            defaultDevice: defaultDevice,
+                            defaultDeviceID: defaultInputDeviceID
+                        )
+                    }
+                    if selectedDevice.id == defaultInputDeviceID {
+                        return InputPreparationDecision(
+                            device: nil,
+                            shouldSetDefaultInput: false,
+                            reason: .bluetoothDefaultWithoutFallback,
+                            defaultDevice: defaultDevice,
+                            defaultDeviceID: defaultInputDeviceID
+                        )
+                    }
+                }
                 return InputPreparationDecision(
                     device: selectedDevice,
                     shouldSetDefaultInput: true,
@@ -660,7 +705,7 @@ final class AudioRecorder: @unchecked Sendable {
                 )
             }
 
-            guard let fallbackDevice = preferredNonBluetoothInputDevice(from: devices) ?? defaultDevice else {
+            guard let fallbackDevice = preferredNonBluetooth ?? defaultDevice else {
                 return InputPreparationDecision(
                     device: nil,
                     shouldSetDefaultInput: false,
@@ -670,9 +715,10 @@ final class AudioRecorder: @unchecked Sendable {
                 )
             }
 
+            let needsSwitch = fallbackDevice.id != defaultInputDeviceID
             return InputPreparationDecision(
-                device: fallbackDevice,
-                shouldSetDefaultInput: true,
+                device: needsSwitch ? fallbackDevice : nil,
+                shouldSetDefaultInput: needsSwitch,
                 reason: .explicitSelectionMissingFallback,
                 defaultDevice: defaultDevice,
                 defaultDeviceID: defaultInputDeviceID
@@ -690,7 +736,7 @@ final class AudioRecorder: @unchecked Sendable {
         }
 
         guard let defaultDevice else {
-            guard let fallbackDevice = preferredNonBluetoothInputDevice(from: devices) ?? devices.first else {
+            guard let fallbackDevice = preferredNonBluetooth ?? devices.first else {
                 return InputPreparationDecision(
                     device: nil,
                     shouldSetDefaultInput: false,
@@ -718,7 +764,7 @@ final class AudioRecorder: @unchecked Sendable {
             )
         }
 
-        guard let fallbackDevice = preferredNonBluetoothInputDevice(from: devices) else {
+        guard let fallbackDevice = preferredNonBluetooth else {
             return InputPreparationDecision(
                 device: nil,
                 shouldSetDefaultInput: false,
@@ -741,7 +787,7 @@ final class AudioRecorder: @unchecked Sendable {
         "input=\(audioRouteDeviceDescription(input)) output=\(audioRouteDeviceDescription(output))"
     }
 
-    private static func defaultInputDeviceID() -> AudioDeviceID? {
+    static func defaultInputDeviceID() -> AudioDeviceID? {
         var address = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDefaultInputDevice,
             mScope: kAudioObjectPropertyScopeGlobal,
@@ -781,6 +827,10 @@ final class AudioRecorder: @unchecked Sendable {
         return deviceID
     }
 
+    static func defaultOutputDevice() -> AudioRouteDevice? {
+        audioRouteDevice(for: defaultOutputDeviceID())
+    }
+
     private static func setDefaultInputDeviceID(_ deviceID: AudioDeviceID) -> OSStatus {
         var address = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDefaultInputDevice,
@@ -798,9 +848,23 @@ final class AudioRecorder: @unchecked Sendable {
         )
     }
 
+    static func selectableInputDevices(from devices: [AudioDevice]) -> [AudioDevice] {
+        guard preferredNonBluetoothInputDevice(from: devices) != nil else { return devices }
+        return devices.filter { !$0.transport.isBluetooth }
+    }
+
     private static func preferredNonBluetoothInputDevice(from devices: [AudioDevice]) -> AudioDevice? {
         devices.first { $0.transport == .builtIn }
-            ?? devices.first { $0.transport != .unknown && !$0.transport.isBluetooth }
+            ?? devices.first(where: isKnownNonBluetoothInput)
+    }
+
+    private static func isKnownNonBluetoothInput(_ device: AudioDevice) -> Bool {
+        switch device.transport {
+        case .unknown, .aggregate, .virtual, .bluetooth, .bluetoothLE:
+            false
+        default:
+            true
+        }
     }
 
     private static func inputPolicyDescription(_ decision: InputPreparationDecision) -> String {

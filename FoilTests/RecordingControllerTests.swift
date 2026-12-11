@@ -235,6 +235,42 @@ final class RecordingControllerMockTests: XCTestCase {
         XCTAssertTrue(controller.isRecording)
     }
 
+    func testSetupCheckTestsTheSelectedInputAndReportsItsStartupFailure() async throws {
+        let airPods = AudioRecorder.AudioDevice(
+            id: 42, uid: "airpods", name: "AirPods", isInput: true, transport: .bluetooth
+        )
+        appState.selectedInputDeviceUID = airPods.uid
+        mock.startRecordingShouldThrow = NSError(domain: "com.apple.coreaudio.avfaudio", code: -10868)
+        var preparedUIDs: [String?] = []
+        controller = RecordingController(
+            audioRecorder: mock,
+            appState: appState,
+            prepareInputRouteForRecording: { uid in
+                preparedUIDs.append(uid)
+                return AudioRecorder.InputPreparationResult(
+                    deviceID: airPods.id, didChangeDefaultInput: false, effectiveDevice: airPods
+                )
+            }
+        )
+        controller.delegate = spy
+
+        do {
+            _ = try await controller.checkInput(captureDuration: .zero)
+            XCTFail("The selected microphone failed to start")
+        } catch let failure as RecordingController.InputFailure {
+            XCTAssertEqual(failure.device, airPods)
+            XCTAssertEqual((failure.underlyingError as NSError).code, -10868)
+        }
+
+        mock.startRecordingShouldThrow = nil
+        let capturedAudio = try await controller.checkInput(captureDuration: .zero)
+        XCTAssertFalse(capturedAudio, "A setup test with no audio must fail")
+        XCTAssertEqual(preparedUIDs, [airPods.uid, airPods.uid])
+        XCTAssertEqual(mock.startRecordingDeviceID, airPods.id)
+        XCTAssertEqual(spy.didStartCount, 0, "Setup audio must stay out of dictation")
+        XCTAssertTrue(controller.canCheckInput)
+    }
+
     func testDefaultInputRouteChangeDelaysAudioRecorderStart() async throws {
         let preparedDeviceID: AudioDeviceID = 456
         var events: [String] = []
@@ -343,6 +379,7 @@ final class RecordingControllerMockTests: XCTestCase {
         controller = RecordingController(
             audioRecorder: mock,
             appState: appState,
+            prepareInputDeviceForRecording: { _ in nil },
             playStartCueBeforeRecording: {
                 events.append("startCue")
                 return true
@@ -366,6 +403,7 @@ final class RecordingControllerMockTests: XCTestCase {
         controller = RecordingController(
             audioRecorder: mock,
             appState: appState,
+            prepareInputDeviceForRecording: { _ in nil },
             playStartCueBeforeRecording: {
                 events.append("startCue")
                 return true
@@ -395,6 +433,7 @@ final class RecordingControllerMockTests: XCTestCase {
         controller = RecordingController(
             audioRecorder: mock,
             appState: appState,
+            prepareInputDeviceForRecording: { _ in nil },
             playStartCueBeforeRecording: {
                 events.append("startCue")
                 return true

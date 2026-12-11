@@ -22,6 +22,7 @@ struct MenuBarView: View {
     var onCheckMicrophone: (() -> Void)?
     var onRefreshSetupHealth: (() -> Void)?
     var onRunSetupCheck: (() -> Void)?
+    var onRetryRecordingInput: (() -> Void)?
     var onCopySetupReport: (() -> Void)?
     var onSimulateSuccess: (() -> Void)?
     var onSimulateFailure: (() -> Void)?
@@ -56,6 +57,8 @@ struct MenuBarView: View {
             nil
         case .unknown:
             "Check"
+        case .needsAction(AppState.noMicrophoneDetectedMessage):
+            "Recording Settings"
         case .needsAction:
             "Open Settings"
         }
@@ -67,6 +70,8 @@ struct MenuBarView: View {
             nil
         case .unknown:
             onCheckMicrophone
+        case .needsAction(AppState.noMicrophoneDetectedMessage):
+            openRecordingSettings
         case .needsAction:
             onOpenMicrophone
         }
@@ -77,6 +82,9 @@ struct MenuBarView: View {
             menuHeader
             toolbarActions
             sessionStrip
+            if let failure = appState.recordingInputFailure {
+                recordingInputRecovery(failure)
+            }
             if appState.needsSetupAttention {
                 setupPanel
             }
@@ -392,7 +400,7 @@ struct MenuBarView: View {
                     .accessibilityIdentifier("menu.feedback.targetHelp")
             }
 
-            if let message = appState.feedbackMessage {
+            if let message = appState.feedbackMessage, message != appState.recordingInputFailure?.message {
                 Label(message, systemImage: feedbackIcon)
                     .accessibilityIdentifier("menu.feedback.message")
             }
@@ -411,10 +419,31 @@ struct MenuBarView: View {
 
     private var shouldShowFeedbackPanel: Bool {
         appState.capturedTargetName != nil
-            || appState.feedbackMessage != nil
+            || (appState.feedbackMessage != nil && appState.feedbackMessage != appState.recordingInputFailure?.message)
             || appState.clipboardFeedback != nil
             || (appState.asyncPasteEnabled && appState.status == .recording)
             || (appState.queuedPasteEnabled && appState.status == .recording)
+    }
+
+    private func recordingInputRecovery(_ failure: AppState.RecordingInputFailure) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if failure.builtInMicrophone != nil {
+                Button("Use Mac Microphone") { appState.useBuiltInMicrophoneAfterFailure() }
+                    .accessibilityIdentifier("menu.useMacMicrophone")
+                if let output = AudioRecorder.defaultOutputDevice(), output.transport.isBluetooth {
+                    Text("Playback is set to \(output.name).")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let onRetryRecordingInput {
+                Button(failure.retryTitle, action: onRetryRecordingInput)
+                    .accessibilityIdentifier("menu.retryRecordingInput")
+            }
+        }
+        .font(.caption)
+        .disabled(appState.isSetupCheckRunning)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("menu.recordingInputRecovery")
     }
 
     private var shouldShowQueuedPasteSection: Bool {
@@ -702,6 +731,7 @@ struct MenuBarView: View {
 
     private var recordingBlocker: (detail: String, actionTitle: String?, action: (() -> Void)?)? {
         guard appState.status == .idle, !appState.canStartRecordingControl else { return nil }
+        if appState.isSetupCheckRunning { return ("Testing setup…", nil, nil) }
 
         if appState.accessibilityState != .ready {
             return (
@@ -722,8 +752,8 @@ struct MenuBarView: View {
             case .needsAction(let message):
                 return (
                     microphoneBlockedReason(for: message),
-                    "Open Settings",
-                    onOpenMicrophone
+                    microphoneActionTitle,
+                    microphoneAction
                 )
             case .ready:
                 break
@@ -777,6 +807,8 @@ struct MenuBarView: View {
             onOpenAccessibility?()
         case .openMicrophone:
             onOpenMicrophone?()
+        case .openRecordingSettings:
+            openRecordingSettings()
         case .addKey:
             openWindow(id: "api-key-setup")
         case .pasteAgain:
@@ -844,7 +876,7 @@ struct MenuBarView: View {
         case .needsAction(let message) where message == AppState.noMicrophoneDetectedMessage:
             "Connect a microphone or choose an available input in Sound settings."
         case .needsAction(let message) where message == AppState.selectedMicrophoneUnavailableMessage:
-            "Open Recording settings and choose System Default or another available input."
+            "Open Recording settings and choose Automatic or another available input."
         case .needsAction(let message) where message == AppState.microphonePromptTimedOutMessage:
             "Open Microphone privacy, allow \(AppBrand.name), then return to \(AppBrand.name)."
         default:
@@ -857,7 +889,7 @@ struct MenuBarView: View {
             return "Connect or select a working microphone before recording."
         }
         if message == AppState.selectedMicrophoneUnavailableMessage {
-            return "Choose System Default or another available input before recording."
+            return "Choose Automatic or another available input before recording."
         }
         if message == AppState.microphonePromptTimedOutMessage {
             return "\(AppState.microphonePromptTimedOutMessage) before recording."
@@ -926,6 +958,10 @@ struct MenuBarView: View {
 
     private var setupCheckRecoveryDetail: String? {
         guard case .failed(let message) = appState.setupCheckState else { return nil }
+        if appState.recordingInputFailure?.message == message { return nil }
+        if message == AppState.noMicrophoneDetectedMessage {
+            return "Connect a microphone, then rerun the test."
+        }
         if message.localizedCaseInsensitiveContains("api key") {
             return "Add a \(appState.selectedTranscriptionProvider.displayName) API key, then run the setup test again."
         }
@@ -944,6 +980,11 @@ struct MenuBarView: View {
         #else
         AppState.accessibilityRecoveryDetail(isDebugBuild: false)
         #endif
+    }
+
+    private func openRecordingSettings() {
+        FoilAppSection.request(.recording)
+        openAndActivateWindow(id: "main")
     }
 
     private var hotkeyLabel: String {

@@ -81,6 +81,29 @@ final class HotkeyMonitorTests: XCTestCase {
         XCTAssertEqual(events, ["started"])
     }
 
+    func testBlockedTogglePressDoesNotConsumeTheNextPress() {
+        monitor.configure(hotkeyChoice: .rightCommand, recordingMode: .toggle)
+        monitor.canStartRecording = { false }
+
+        monitor.handleKeyStateChange(pressed: true)
+        monitor.handleKeyStateChange(pressed: false)
+        XCTAssertTrue(events.isEmpty)
+
+        monitor.canStartRecording = { true }
+        monitor.handleKeyStateChange(pressed: true)
+        XCTAssertEqual(events, ["started"])
+    }
+
+    func testBlockedHoldPressDoesNotCancelOnRelease() {
+        monitor.configure(hotkeyChoice: .rightCommand, recordingMode: .hold)
+        monitor.canStartRecording = { false }
+
+        monitor.handleKeyStateChange(pressed: true)
+        monitor.canStartRecording = { true }
+        monitor.handleKeyStateChange(pressed: false)
+        XCTAssertTrue(events.isEmpty)
+    }
+
     func testToggleModeIgnoresKeyUp() {
         monitor.configure(hotkeyChoice: .rightCommand, recordingMode: .toggle)
         monitor.handleKeyStateChange(pressed: true) // start

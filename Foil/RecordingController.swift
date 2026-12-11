@@ -35,6 +35,11 @@ protocol RecordingControllerDelegate: AnyObject {
 /// Transcription, paste, and anything after recording are left to the delegate.
 @MainActor
 final class RecordingController {
+    struct InputFailure: Error {
+        let device: AudioRecorder.AudioDevice?
+        let underlyingError: Error
+    }
+
     // MARK: Public state
 
     /// True while a recording session is active.
@@ -52,6 +57,11 @@ final class RecordingController {
     private let inputRouteSettleNanoseconds: UInt64
     private var recordingTimer: Timer?
     private var pendingStartTask: Task<Void, Never>?
+    private var isCheckingInput = false
+
+    var canCheckInput: Bool {
+        !isRecording && pendingStartTask == nil && !isCheckingInput
+    }
 
     // MARK: Init
 
@@ -93,6 +103,7 @@ final class RecordingController {
     /// Start a recording session.
     /// Does nothing if a transcription is in flight or recording is already in progress.
     func startRecording() {
+        guard !appState.isSetupCheckRunning, !isCheckingInput else { return }
         guard appState.status != .transcribing else {
             DiagnosticLog.write("RecordingController.startRecording: SKIPPED — transcription in flight")
             return
@@ -125,24 +136,25 @@ final class RecordingController {
 
     private func beginRecording() {
         let inputPreparation = prepareInputRouteForRecording(appState.selectedInputDeviceUID)
-        if inputPreparation.didChangeDefaultInput && inputRouteSettleNanoseconds > 0 {
+        let settleDelay = inputRouteSettleDelay(for: inputPreparation)
+        if settleDelay > 0 {
             DiagnosticLog.write(
                 "RecordingController.startRecording: waiting for input route settle ns=\(inputRouteSettleNanoseconds)"
             )
             pendingStartTask = Task { @MainActor in
-                try? await Task.sleep(nanoseconds: inputRouteSettleNanoseconds)
+                try? await Task.sleep(nanoseconds: settleDelay)
                 guard !Task.isCancelled else { return }
                 pendingStartTask = nil
-                startPreparedRecording(deviceID: inputPreparation.deviceID)
+                startPreparedRecording(inputPreparation)
             }
             return
         }
-        startPreparedRecording(deviceID: inputPreparation.deviceID)
+        startPreparedRecording(inputPreparation)
     }
 
-    private func startPreparedRecording(deviceID: AudioDeviceID?) {
+    private func startPreparedRecording(_ input: AudioRecorder.InputPreparationResult) {
         do {
-            try audioRecorder.startRecording(deviceID: deviceID)
+            try startPreparedInput(input)
             isRecording = true
             appState.setStatus(.recording)
             startRecordingTimer()
@@ -153,6 +165,40 @@ final class RecordingController {
             DiagnosticLog.write("RecordingController.startRecording: failed — \(error)")
             delegate?.recordingController(self, didFailWithError: error)
         }
+    }
+
+    private func inputRouteSettleDelay(for input: AudioRecorder.InputPreparationResult) -> UInt64 {
+        input.didChangeDefaultInput ? inputRouteSettleNanoseconds : 0
+    }
+
+    private func startPreparedInput(_ input: AudioRecorder.InputPreparationResult) throws {
+        do {
+            try audioRecorder.startRecording(deviceID: input.deviceID)
+        } catch {
+            throw InputFailure(device: input.effectiveDevice, underlyingError: error)
+        }
+    }
+
+    /// Checks the dictation input without playing a cue or sending audio to transcription.
+    func checkInput(captureDuration: Duration = .milliseconds(750)) async throws -> Bool {
+        guard canCheckInput else { return false }
+        isCheckingInput = true
+        defer { isCheckingInput = false }
+
+        let input = prepareInputRouteForRecording(appState.selectedInputDeviceUID)
+        let settleDelay = inputRouteSettleDelay(for: input)
+        if settleDelay > 0 {
+            try await Task.sleep(nanoseconds: settleDelay)
+        }
+        try Task.checkCancellation()
+        try startPreparedInput(input)
+        defer { audioRecorder.cancelRecording() }
+        try await Task.sleep(for: captureDuration)
+        guard let audioURL = try await audioRecorder.stopRecordingAsync(format: .wav) else {
+            return false
+        }
+        try? FileManager.default.removeItem(at: audioURL)
+        return true
     }
 
     /// Stop the current recording session and deliver the encoded audio to the delegate.
@@ -194,6 +240,7 @@ final class RecordingController {
 
     /// Cancel the current recording, discarding any captured audio.
     func cancelRecording() {
+        guard !isCheckingInput else { return }
         DiagnosticLog.write("RecordingController.cancelRecording")
         pendingStartTask?.cancel()
         pendingStartTask = nil
