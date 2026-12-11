@@ -1,3 +1,9 @@
+## [1.16.1](https://github.com/usefoil/foil/compare/v1.16.0...v1.16.1) (2026-12-11)
+
+- Keep listening through AirPods or other Bluetooth headphones while you dictate. Foil uses your Mac’s microphone or another available non-Bluetooth mic to keep playback clear.
+- Recording settings show which microphone Foil will use. If it can’t start, Foil names the device and gives you a way to retry or switch microphones.
+
+
 ## [1.16.0](https://github.com/usefoil/foil/compare/v1.15.1...v1.16.0) (2026-10-29)
 
 - Install and switch local model sizes directly in Settings.

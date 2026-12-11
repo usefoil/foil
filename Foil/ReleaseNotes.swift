@@ -17,6 +17,14 @@ struct ReleaseNote: Equatable, Identifiable {
 enum ReleaseNotes {
     static let recent: [ReleaseNote] = [
         ReleaseNote(
+            title: "1.16.1",
+            date: "December 11, 2026",
+            highlights: [
+                "Keep listening through AirPods or other Bluetooth headphones while you dictate. Foil uses your Mac’s microphone or another available non-Bluetooth mic to keep playback clear.",
+                "Recording settings show which microphone Foil will use. If it can’t start, Foil names the device and gives you a way to retry or switch microphones."
+            ]
+        ),
+        ReleaseNote(
             title: "1.16.0",
             date: "October 29, 2026",
             highlights: [

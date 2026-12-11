@@ -1772,6 +1772,9 @@ final class FoilUITests: XCTestCase {
         let versionValue = app.staticTexts.matching(versionPredicate).firstMatch
         XCTAssertTrue(versionValue.waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertTrue(button(id: "settings.whatsNew.checkForUpdatesButton", fallbackLabel: "Check for Updates…").exists)
+        XCTAssertTrue(staticTextLabelOrValueContaining("1.16.1").waitForExistence(timeout: 2), app.debugDescription)
+        XCTAssertTrue(staticTextLabelOrValueContaining("Keep listening through AirPods or other Bluetooth headphones").waitForExistence(timeout: 2), app.debugDescription)
+        XCTAssertTrue(staticTextLabelOrValueContaining("Recording settings show which microphone Foil will use.").waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertTrue(staticTextLabelOrValueContaining("1.16.0").waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertTrue(staticTextLabelOrValueContaining("Install and switch local model sizes directly in Settings.").waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertTrue(staticTextLabelOrValueContaining("Medium English becomes the default for new English-only setups").waitForExistence(timeout: 2), app.debugDescription)
