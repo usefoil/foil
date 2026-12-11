@@ -651,7 +651,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if isTesting || isE2ESmoke || shouldDisplayOnboarding {
             DiagnosticLog.write("applicationDidFinishLaunching: setup-first mode, skipping initial hotkey monitor")
             let arguments = ProcessInfo.processInfo.arguments
-            if !arguments.contains("--seed-transcribing") && !arguments.contains("--seed-recording") {
+            if !arguments.contains("--seed-transcribing"), !arguments.contains("--seed-recording"),
+               appState.recordingInputFailure == nil {
                 appState.setStatus(.idle)
             }
         } else {
@@ -1504,7 +1505,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func captureTargetThenStartRecording() {
-        guard appState.status != .recording, appState.status != .transcribing else { return }
+        guard appState.status != .recording, appState.status != .transcribing,
+              !appState.isSetupCheckRunning else { return }
         recordingIsOnboardingPractice = appState.onboardingPracticeActive
         if recordingIsOnboardingPractice {
             appState.onboardingTranscript = nil
@@ -1669,7 +1671,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 selectedInputDeviceUID: appState.selectedInputDeviceUID
             )
             DiagnosticLog.write(
-                "SetupHealth: inputDevices count=\(inputDevices.count) selectedUID=\(appState.selectedInputDeviceUID ?? "systemDefault") microphoneState=\(diagnosticMicrophoneState)"
+                "SetupHealth: inputDevices count=\(inputDevices.count) selectedInput=\(appState.recordingInputPreferenceDescription) microphoneState=\(diagnosticMicrophoneState)"
             )
         case .denied, .restricted:
             DiagnosticLog.write("SetupHealth: microphone=denied")
@@ -1765,7 +1767,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func runSetupCheck() {
         guard !appState.isSetupCheckRunning else { return }
-        guard appState.status == .idle || appState.isError else {
+        guard appState.status == .idle || appState.isError,
+              recordingController.canCheckInput else {
             appState.failSetupCheck("Wait until recording finishes")
             return
         }
@@ -1845,20 +1848,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
 
             do {
-                try audioRecorder.startRecording()
-                try await Task.sleep(for: .milliseconds(250))
-                let testRecordingURL = try await audioRecorder.stopRecordingAsync(format: .wav)
-                if let testRecordingURL {
-                    try? FileManager.default.removeItem(at: testRecordingURL)
+                guard try await recordingController.checkInput() else {
+                    appState.failSetupCheck("No audio captured. Check the selected input and try again.")
+                    return
                 }
+                appState.clearRecordingInputFailure()
                 appState.completeSetupCheck(detail: setupSuccessDetail)
             } catch is CancellationError {
-                audioRecorder.cancelRecording()
                 appState.failSetupCheck("Setup check cancelled")
+            } catch let failure as RecordingController.InputFailure {
+                DiagnosticLog.write("setupCheck: microphone engine failed error=\(failure.underlyingError)")
+                appState.failSetupCheck(recordInputStartFailure(failure))
             } catch {
-                audioRecorder.cancelRecording()
-                DiagnosticLog.write("setupCheck: microphone engine failed error=\(error.localizedDescription)")
-                appState.failSetupCheck("Microphone unavailable")
+                DiagnosticLog.write("setupCheck: recording failed error=\(error)")
+                appState.failSetupCheck("Couldn’t save the test recording.")
             }
         }
     }
@@ -2223,6 +2226,7 @@ extension AppDelegate: TranscriptionControllerDelegate {
 extension AppDelegate: RecordingControllerDelegate {
     func recordingControllerDidStart(_ controller: RecordingController) {
         DiagnosticLog.write("AppDelegate: recordingControllerDidStart")
+        appState.clearRecordingInputFailure()
         appState.updateMicrophoneState(isReady: true)
         postBuiltInMicBluetoothGuidanceIfNeeded()
         if let browserMediaSessionID = browserMediaController.recordingDidStart() {
@@ -2277,11 +2281,19 @@ extension AppDelegate: RecordingControllerDelegate {
         recordingCleanupAppContext = nil
         recordingProcessingSnapshot = nil
         pasteController.clearPendingTarget()
-        appState.updateMicrophoneState(isReady: false, message: "Allow microphone access")
-        if AudioRecorder.availableInputDevices().isEmpty {
-            appState.updateMicrophoneState(isReady: false, message: AppState.noMicrophoneDetectedMessage)
+        if let failure = error as? RecordingController.InputFailure {
+            appState.showError(recordInputStartFailure(failure))
+        } else {
+            appState.showError("Couldn’t save the recording.")
         }
-        appState.showError("Microphone unavailable")
+    }
+
+    private func recordInputStartFailure(_ failure: RecordingController.InputFailure) -> String {
+        appState.recordInputStartFailure(
+            device: failure.device,
+            authorizationStatus: setupPermissionProvider.microphoneAuthorizationStatus,
+            availableInputs: AudioRecorder.availableInputDevices()
+        )
     }
 
     private var diagnosticMicrophoneState: String {
@@ -2296,13 +2308,16 @@ extension AppDelegate: RecordingControllerDelegate {
     }
 
     private func postBuiltInMicBluetoothGuidanceIfNeeded() {
-        guard UserDefaults.standard.bool(forKey: "notificationsEnabled") else {
+        guard UserDefaults.standard.bool(forKey: "notificationsEnabled"),
+              AudioRecorder.defaultOutputDevice()?.transport.isBluetooth == true else {
             return
         }
         let availableInputDevices = AudioRecorder.availableInputDevices()
-        let selectedInputDevice = appState.selectedInputDeviceUID.flatMap { uid in
-            availableInputDevices.first { $0.uid == uid }
-        } ?? AudioRecorder.effectiveInputDevice(forUID: nil)
+        let selectedInputDevice = AudioRecorder.inputPreparationDecision(
+            selectedUID: appState.selectedInputDeviceUID,
+            devices: availableInputDevices,
+            defaultInputDeviceID: AudioRecorder.defaultInputDeviceID()
+        ).effectiveDevice
         let hasShownNotice = UserDefaults.standard.bool(forKey: BluetoothMicGuidance.shownDefaultsKey)
         guard BluetoothMicGuidance.shouldShowNotice(
             selectedInputDevice: selectedInputDevice,

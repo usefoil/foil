@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import CoreImage.CIFilterBuiltins
 import SwiftUI
 import UniformTypeIdentifiers
@@ -86,16 +87,29 @@ struct SettingsView: View {
     }
 
     enum RecordingCopy {
-        static let builtInMicBluetoothGuidance = "AirPods stay connected for listening, but Foil records from your MacBook microphone to avoid Bluetooth audio quality drops."
         static let builtInMicBluetoothNotificationTitle = "Using MacBook mic"
         static let builtInMicBluetoothNotificationBody = "AirPods stay connected for listening while Foil records from your MacBook microphone."
 
-        static func systemDefaultBluetoothFallback(defaultInputName: String, fallbackInputName: String) -> String {
-            "System Default currently points to \(defaultInputName). Foil will record from \(fallbackInputName) when possible so your headphones can stay on the listening route."
+        static func automaticBluetoothFallback(bluetoothInputName: String, fallbackInputName: String) -> String {
+            "Foil uses \(fallbackInputName) for recording to help preserve playback quality with \(bluetoothInputName)."
         }
 
         static func bluetoothInputWarning(deviceName: String) -> String {
-            "Using \(deviceName) as the microphone can reduce other audio quality or volume while recording. Choose System Default, the Mac microphone, or another known non-Bluetooth input to keep playback unchanged."
+            "Using \(deviceName) as the microphone can reduce playback quality or volume. Connect a wired or USB microphone to preserve playback quality."
+        }
+    }
+
+    private struct RecordingDevices: Equatable {
+        let inputs: [AudioRecorder.AudioDevice]
+        let defaultInput: AudioDeviceID?
+        let output: AudioRecorder.AudioRouteDevice?
+
+        static func read() -> Self {
+            RecordingDevices(
+                inputs: AudioRecorder.availableInputDevices(),
+                defaultInput: AudioRecorder.defaultInputDeviceID(),
+                output: AudioRecorder.defaultOutputDevice()
+            )
         }
     }
 
@@ -152,6 +166,7 @@ struct SettingsView: View {
     @State private var preferredTermDrafts: [String: String] = [:]
     @State private var preferredTermBaselines: [String: String] = [:]
     @State private var selectedTab: Tab
+    @State private var recordingDevices: RecordingDevices?
     @State private var isShowingClearHistoryConfirmation = false
     @State private var launchAtLoginManager = LaunchAtLoginManager()
     @State private var notificationsEnabled = UserDefaults.standard.bool(forKey: "notificationsEnabled")
@@ -623,7 +638,22 @@ struct SettingsView: View {
     }
 
     private var recordingSettings: some View {
-        Form {
+        let routes = recordingDevices ?? .read()
+        let devices = routes.inputs
+        let input = AudioRecorder.inputPreparationDecision(
+            selectedUID: appState.selectedInputDeviceUID,
+            devices: devices,
+            defaultInputDeviceID: routes.defaultInput
+        )
+        let output = routes.output
+        let selectedUID = appState.selectedInputDeviceUID
+        let selectedDevice = devices.first { $0.uid == selectedUID }
+        let missingSelection = selectedUID != nil && selectedDevice == nil
+        let protectedSelection = input.reason == .avoidBluetoothSelection
+        let selectableDevices = AudioRecorder.selectableInputDevices(from: devices)
+        let bluetoothInput = protectedSelection ? selectedDevice : input.defaultDevice
+
+        return Form {
             Picker("Hotkey", selection: $appState.hotkeyChoice) {
                 ForEach(HotkeyMonitor.HotkeyChoice.allCases, id: \.self) { choice in
                     Text(choice.label).tag(choice)
@@ -673,17 +703,31 @@ struct SettingsView: View {
             }
 
             Picker("Input Device", selection: $appState.selectedInputDeviceUID) {
-                Text("System Default").tag(nil as String?)
-                if let missingSelectedInputDeviceUID {
-                    Text("Unavailable microphone").tag(Optional(missingSelectedInputDeviceUID))
+                Text("Automatic").tag(nil as String?)
+                if missingSelection, let selectedUID {
+                    Text("Unavailable microphone").tag(Optional(selectedUID))
                 }
-                ForEach(availableInputDevices) { device in
+                if protectedSelection, let selectedDevice {
+                    Text("\(selectedDevice.name) (saved choice)").tag(Optional(selectedDevice.uid))
+                        .disabled(true)
+                }
+                ForEach(selectableDevices) { device in
                     Text(device.name).tag(Optional(device.uid))
                 }
             }
             .accessibilityIdentifier("settings.inputDevicePicker")
+            .disabled(appState.isSetupCheckRunning)
 
-            if availableInputDevices.isEmpty {
+            if let device = input.effectiveDevice {
+                LabeledContent("Microphone for next recording", value: device.name)
+                    .accessibilityIdentifier("settings.effectiveRecordingInput")
+            }
+            if let output {
+                LabeledContent("System playback", value: output.name)
+                    .accessibilityIdentifier("settings.recordingPlaybackOutput")
+            }
+
+            if devices.isEmpty {
                 Label {
                     Text("No microphone detected. Connect an input device, then reopen Recording settings or run Test Setup.")
                         .fixedSize(horizontal: false, vertical: true)
@@ -693,7 +737,7 @@ struct SettingsView: View {
                 .font(.caption)
                 .foregroundStyle(.orange)
                 .accessibilityIdentifier("settings.noMicrophoneDetected")
-            } else if missingSelectedInputDeviceUID != nil {
+            } else if missingSelection {
                 Label {
                     Text("The previously selected microphone is unavailable. Foil will use a safe available input for recording when possible.")
                         .fixedSize(horizontal: false, vertical: true)
@@ -705,25 +749,11 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.selectedInputUnavailable")
             }
 
-            if BluetoothMicGuidance.shouldShowSettingsGuidance(
-                selectedInputDevice: effectiveInputDevice,
-                availableInputDevices: availableInputDevices
-            ) {
-                Text(RecordingCopy.builtInMicBluetoothGuidance)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("settings.builtInMicBluetoothGuidance")
-            }
-
-            if let fallbackDevice = BluetoothMicGuidance.automaticFallbackDevice(
-                selectedInputDeviceUID: appState.selectedInputDeviceUID,
-                effectiveInputDevice: effectiveInputDevice,
-                availableInputDevices: availableInputDevices
-            ), let inputDevice = effectiveInputDevice {
+            if (input.reason == .avoidBluetoothDefault || protectedSelection),
+               let fallbackDevice = input.effectiveDevice, let bluetoothInput {
                 Label {
-                    Text(RecordingCopy.systemDefaultBluetoothFallback(
-                        defaultInputName: inputDevice.name,
+                    Text(RecordingCopy.automaticBluetoothFallback(
+                        bluetoothInputName: bluetoothInput.name,
                         fallbackInputName: fallbackDevice.name
                     ))
                     .fixedSize(horizontal: false, vertical: true)
@@ -732,12 +762,8 @@ struct SettingsView: View {
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .accessibilityIdentifier("settings.systemDefaultBluetoothFallback")
-            } else if BluetoothMicGuidance.shouldWarnAboutBluetoothInput(
-                selectedInputDeviceUID: appState.selectedInputDeviceUID,
-                effectiveInputDevice: effectiveInputDevice,
-                availableInputDevices: availableInputDevices
-            ), let inputDevice = effectiveInputDevice {
+                .accessibilityIdentifier("settings.automaticBluetoothFallback")
+            } else if let inputDevice = input.effectiveDevice, inputDevice.transport.isBluetooth {
                 Label {
                     Text(RecordingCopy.bluetoothInputWarning(deviceName: inputDevice.name))
                         .fixedSize(horizontal: false, vertical: true)
@@ -749,6 +775,17 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.bluetoothInputWarning")
             }
 
+            if let failure = appState.recordingInputFailure {
+                Text(failure.message)
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("settings.recordingInputFailure")
+                if failure.builtInMicrophone != nil {
+                    Button("Use Mac Microphone") { appState.useBuiltInMicrophoneAfterFailure() }
+                        .disabled(appState.isSetupCheckRunning)
+                        .accessibilityIdentifier("settings.useMacMicrophone")
+                }
+            }
+
             Section("Other Audio") {
                 Toggle("Pause supported browser media while recording", isOn: $appState.pauseBrowserMediaWhileRecording)
                     .accessibilityIdentifier("settings.pauseBrowserMediaToggle")
@@ -758,6 +795,17 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .task {
+            while !Task.isCancelled {
+                let updated = RecordingDevices.read()
+                if updated != recordingDevices { recordingDevices = updated }
+                do {
+                    try await Task.sleep(for: .seconds(1))
+                } catch {
+                    return
+                }
+            }
+        }
     }
 
     private func soundCuePicker(
@@ -785,22 +833,6 @@ struct SettingsView: View {
             .help(previewHelp)
             .accessibilityIdentifier(previewIdentifier)
         }
-    }
-
-    private var effectiveInputDevice: AudioRecorder.AudioDevice? {
-        if let uid = appState.selectedInputDeviceUID {
-            return availableInputDevices.first { $0.uid == uid }
-        }
-        return AudioRecorder.effectiveInputDevice(forUID: nil)
-    }
-
-    private var missingSelectedInputDeviceUID: String? {
-        guard let uid = appState.selectedInputDeviceUID else { return nil }
-        return availableInputDevices.contains { $0.uid == uid } ? nil : uid
-    }
-
-    private var availableInputDevices: [AudioRecorder.AudioDevice] {
-        AudioRecorder.availableInputDevices()
     }
 
     private var transcriptionSettings: some View {

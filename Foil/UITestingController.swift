@@ -270,6 +270,19 @@ final class UITestingController {
             appState.apiKeyState = .ready
         }
 
+        if args.contains("--seed-recording-input-failure") {
+            let airPods = AudioRecorder.AudioDevice(
+                id: 42, uid: "test-airpods", name: "AirPods", isInput: true, transport: .bluetooth
+            )
+            let builtIn = AudioRecorder.AudioDevice(
+                id: 43, uid: "test-built-in", name: "MacBook Pro Microphone", isInput: true, transport: .builtIn
+            )
+            appState.selectedInputDeviceUID = airPods.uid
+            appState.showError(appState.recordInputStartFailure(
+                device: airPods, authorizationStatus: .authorized, availableInputs: [airPods, builtIn]
+            ))
+        }
+
         if args.contains("--seed-setup-failures") {
             appState.updateAccessibilityState(isTrusted: false)
             appState.updateMicrophoneState(isReady: false, message: "Allow microphone access")

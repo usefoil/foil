@@ -532,7 +532,68 @@ final class AppStateTests: XCTestCase {
             hasLastSuccess: false
         )
         XCTAssertEqual(presentation.detail, "Connect or select a working microphone before recording")
-        XCTAssertEqual(presentation.primaryAction, .openMicrophone)
+        XCTAssertEqual(presentation.primaryAction, .openRecordingSettings)
+    }
+
+    func testAuthorizedAirPodsFailureOffersBuiltInInputAndSurvivesPermissionRefresh() {
+        let state = AppState()
+        let airPods = AudioRecorder.AudioDevice(
+            id: 10, uid: "airpods", name: "AirPods", isInput: true, transport: .bluetooth
+        )
+        let builtIn = AudioRecorder.AudioDevice(
+            id: 20, uid: "built-in", name: "MacBook Microphone", isInput: true, transport: .builtIn
+        )
+        state.selectedInputDeviceUID = airPods.uid
+        defer { state.selectedInputDeviceUID = nil }
+        let message = state.recordInputStartFailure(
+            device: airPods, authorizationStatus: .authorized, availableInputs: [airPods, builtIn]
+        )
+        state.showError(message)
+        state.failSetupCheck(message)
+        state.applySetupHealth(accessibilityTrusted: true, microphoneAuthorizationStatus: .authorized)
+
+        XCTAssertEqual(state.microphoneState, .ready)
+        XCTAssertEqual(message, "Couldn’t start the microphone on AirPods.")
+        XCTAssertEqual(state.recordingInputFailure?.builtInMicrophone, builtIn)
+        XCTAssertNil(state.sessionPresentation(
+            hotkeyLabel: "Right Command", hasRetryableFailure: false, hasLastSuccess: false
+        ).primaryAction)
+
+        state.useBuiltInMicrophoneAfterFailure()
+
+        XCTAssertEqual(state.selectedInputDeviceUID, builtIn.uid)
+        XCTAssertEqual(AppState().selectedInputDeviceUID, builtIn.uid)
+        XCTAssertNil(state.recordingInputFailure)
+        XCTAssertEqual(state.status, .idle)
+        XCTAssertEqual(state.setupCheckState, .idle)
+    }
+
+    func testSavedSystemDefaultPreferenceUsesAutomatic() {
+        let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: "selectedInputDeviceUID")
+        defaults.set(true, forKey: "followsSystemInputDevice")
+        defer { defaults.removeObject(forKey: "followsSystemInputDevice") }
+
+        let state = AppState()
+
+        XCTAssertNil(state.selectedInputDeviceUID)
+        XCTAssertEqual(state.recordingInputPreferenceDescription, "Automatic")
+    }
+
+    func testDeniedMicrophoneStillOffersPrivacySettings() {
+        let state = AppState()
+        let airPods = AudioRecorder.AudioDevice(
+            id: 10, uid: "airpods", name: "AirPods", isInput: true, transport: .bluetooth
+        )
+        state.showError(state.recordInputStartFailure(
+            device: airPods, authorizationStatus: .denied, availableInputs: [airPods]
+        ))
+
+        XCTAssertEqual(state.microphoneState, .needsAction("Allow microphone access"))
+        XCTAssertNil(state.recordingInputFailure)
+        XCTAssertEqual(state.sessionPresentation(
+            hotkeyLabel: "Right Command", hasRetryableFailure: false, hasLastSuccess: false
+        ).primaryAction, .openMicrophone)
     }
 
     func testMicrophonePromptTimeoutShowsManualPrivacyRecovery() {
