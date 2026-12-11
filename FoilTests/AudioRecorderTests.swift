@@ -379,17 +379,22 @@ final class AudioRecorderTests: XCTestCase {
     func testBluetoothOnlyInputRemainsSelectableAndUsesTheExistingDefaultRoute() {
         let airPods = makeDevice(id: 10, uid: "airpods", name: "AirPods", transport: .bluetooth)
         let aggregate = makeDevice(id: 20, uid: "aggregate", name: "Aggregate Device", transport: .aggregate)
+        let loopback = makeDevice(id: 30, uid: "loopback", name: "System Audio Loopback", transport: .virtual)
+        let devices = [airPods, aggregate, loopback]
 
         let decision = AudioRecorder.inputPreparationDecision(
             selectedUID: airPods.uid,
-            devices: [airPods, aggregate],
+            devices: devices,
             defaultInputDeviceID: airPods.id
         )
 
         XCTAssertEqual(decision.effectiveDevice, airPods)
         XCTAssertNil(decision.device)
         XCTAssertFalse(decision.shouldSetDefaultInput)
-        XCTAssertTrue(AudioRecorder.selectableInputDevices(from: [airPods, aggregate]).contains(airPods))
+        XCTAssertEqual(AudioRecorder.selectableInputDevices(from: devices), devices)
+        XCTAssertEqual(AudioRecorder.inputPreparationDecision(
+            selectedUID: loopback.uid, devices: devices, defaultInputDeviceID: airPods.id
+        ).effectiveDevice, loopback)
     }
 
     func testInputPreparationResultMarksDefaultInputChangeAfterSuccessfulSwitch() {

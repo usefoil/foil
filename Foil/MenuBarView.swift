@@ -22,6 +22,7 @@ struct MenuBarView: View {
     var onCheckMicrophone: (() -> Void)?
     var onRefreshSetupHealth: (() -> Void)?
     var onRunSetupCheck: (() -> Void)?
+    var onRetryRecordingInput: (() -> Void)?
     var onCopySetupReport: (() -> Void)?
     var onSimulateSuccess: (() -> Void)?
     var onSimulateFailure: (() -> Void)?
@@ -434,8 +435,8 @@ struct MenuBarView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            if let onRunSetupCheck {
-                Button(failure.retryTitle, action: onRunSetupCheck)
+            if let onRetryRecordingInput {
+                Button(failure.retryTitle, action: onRetryRecordingInput)
                     .accessibilityIdentifier("menu.retryRecordingInput")
             }
         }

@@ -99,6 +99,7 @@ final class UITestingController {
     private let onOpenAccessibility: () -> Void
     private let onOpenMicrophone: () -> Void
     private let onRunSetupCheck: () -> Void
+    private let onRetryRecordingInput: () -> Void
     private let onRetryRecord: (TranscriptionRecord) -> Void
     private let onPasteText: (String) -> Void
     private let onReplaceRecordingController: (RecordingController) -> Void
@@ -154,6 +155,7 @@ final class UITestingController {
         onOpenAccessibility: @escaping () -> Void,
         onOpenMicrophone: @escaping () -> Void,
         onRunSetupCheck: @escaping () -> Void,
+        onRetryRecordingInput: @escaping () -> Void,
         onRetryRecord: @escaping (TranscriptionRecord) -> Void,
         onPasteText: @escaping (String) -> Void,
         onReplaceRecordingController: @escaping (RecordingController) -> Void,
@@ -178,6 +180,7 @@ final class UITestingController {
         self.onOpenAccessibility = onOpenAccessibility
         self.onOpenMicrophone = onOpenMicrophone
         self.onRunSetupCheck = onRunSetupCheck
+        self.onRetryRecordingInput = onRetryRecordingInput
         self.onRetryRecord = onRetryRecord
         self.onPasteText = onPasteText
         self.onReplaceRecordingController = onReplaceRecordingController
@@ -1612,6 +1615,7 @@ final class UITestingController {
             onOpenMicrophone: onOpenMicrophone,
             onCheckMicrophone: { [weak self] in self?.appState.updateMicrophoneState(isReady: true) },
             onRunSetupCheck: onRunSetupCheck,
+            onRetryRecordingInput: onRetryRecordingInput,
             onSimulateSuccess: { [weak self] in self?.simulateUITestTranscription(success: true) },
             onSimulateFailure: { [weak self] in self?.simulateUITestTranscription(success: false) }
         )

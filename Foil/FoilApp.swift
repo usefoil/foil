@@ -34,6 +34,7 @@ struct FoilApp: App {
                 onCheckMicrophone: { [weak appDelegate] in appDelegate?.checkMicrophonePermission() },
                 onRefreshSetupHealth: { [weak appDelegate] in appDelegate?.refreshSetupHealthForVisibleMenu() },
                 onRunSetupCheck: { [weak appDelegate] in appDelegate?.runSetupCheck() },
+                onRetryRecordingInput: { [weak appDelegate] in appDelegate?.retryRecordingInput() },
                 onCopySetupReport: { [weak appDelegate] in appDelegate?.copySetupReportToClipboard() }
             )
         } label: {
@@ -611,6 +612,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             onOpenAccessibility: { [weak self] in self?.openAccessibilitySettings() },
             onOpenMicrophone: { [weak self] in self?.openMicrophoneSettings() },
             onRunSetupCheck: { [weak self] in self?.runSetupCheck() },
+            onRetryRecordingInput: { [weak self] in self?.retryRecordingInput() },
             onRetryRecord: { [weak self] record in self?.retryRecord(record) },
             onPasteText: { [weak self] text in self?.paste(text: text) },
             onReplaceRecordingController: { [weak self] controller in
@@ -1479,6 +1481,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Wiring
 
     private func wireHotkeyMonitor() {
+        hotkeyMonitor.canStartRecording = { [weak self] in
+            self?.appState.isSetupCheckRunning == false
+        }
         hotkeyMonitor.onRecordingStarted = { [weak self] in
             self?.captureTargetThenStartRecording()
         }
@@ -1765,15 +1770,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func runSetupCheck() {
-        guard !appState.isSetupCheckRunning else { return }
+    private func beginSetupCheck() -> Bool {
+        guard !appState.isSetupCheckRunning else { return false }
         guard appState.status == .idle || appState.isError,
               recordingController.canCheckInput else {
             appState.failSetupCheck("Wait until recording finishes")
-            return
+            return false
         }
 
         appState.startSetupCheck()
+        appState.clearRecordingInputFailure()
+        return true
+    }
+
+    func runSetupCheck() {
+        guard beginSetupCheck() else { return }
 
         Task { @MainActor in
             refreshSetupHealth()
@@ -1829,40 +1840,61 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
             appState.updateAccessibilityState(isTrusted: true)
 
-            let microphoneResult = await requestMicrophoneAccessIfNeeded()
-            guard microphoneResult.isReady else {
-                let recoveryMessage = microphoneRecoveryMessage(for: microphoneResult)
-                appState.updateMicrophoneState(isReady: false, message: recoveryMessage)
-                appState.failSetupCheck(recoveryMessage)
-                return
-            }
-            appState.updateMicrophoneState(isReady: true)
-            let inputDevices = AudioRecorder.availableInputDevices()
-            appState.applyInputDeviceHealth(
-                availableInputDevices: inputDevices,
-                selectedInputDeviceUID: appState.selectedInputDeviceUID
-            )
-            guard appState.microphoneState == .ready else {
-                appState.failSetupCheck(AppState.noMicrophoneDetectedMessage)
-                return
-            }
-
-            do {
-                guard try await recordingController.checkInput() else {
-                    appState.failSetupCheck("No audio captured. Check the selected input and try again.")
-                    return
-                }
-                appState.clearRecordingInputFailure()
+            if let message = await checkRecordingInput() {
+                appState.failSetupCheck(message)
+            } else {
                 appState.completeSetupCheck(detail: setupSuccessDetail)
-            } catch is CancellationError {
-                appState.failSetupCheck("Setup check cancelled")
-            } catch let failure as RecordingController.InputFailure {
-                DiagnosticLog.write("setupCheck: microphone engine failed error=\(failure.underlyingError)")
-                appState.failSetupCheck(recordInputStartFailure(failure))
-            } catch {
-                DiagnosticLog.write("setupCheck: recording failed error=\(error)")
-                appState.failSetupCheck("Couldn’t save the test recording.")
             }
+        }
+    }
+
+    func retryRecordingInput() {
+        guard appState.recordingInputFailure != nil, beginSetupCheck() else { return }
+
+        Task { @MainActor in
+            if let message = await checkRecordingInput() {
+                appState.failSetupCheck(message)
+            } else {
+                appState.setupCheckState = .idle
+                appState.feedbackMessage = "Microphone ready"
+            }
+        }
+    }
+
+    private func checkRecordingInput() async -> String? {
+        let noAudioMessage = "No audio captured. Check the selected input and try again."
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--ui-testing"), arguments.contains("--seed-recording-input-failure") {
+            return noAudioMessage
+        }
+        #endif
+
+        let microphoneResult = await requestMicrophoneAccessIfNeeded()
+        guard microphoneResult.isReady else {
+            let recoveryMessage = microphoneRecoveryMessage(for: microphoneResult)
+            appState.updateMicrophoneState(isReady: false, message: recoveryMessage)
+            return recoveryMessage
+        }
+        appState.updateMicrophoneState(isReady: true)
+        appState.applyInputDeviceHealth(
+            availableInputDevices: AudioRecorder.availableInputDevices(),
+            selectedInputDeviceUID: appState.selectedInputDeviceUID
+        )
+        guard appState.microphoneState == .ready else {
+            return AppState.noMicrophoneDetectedMessage
+        }
+
+        do {
+            return try await recordingController.checkInput() ? nil : noAudioMessage
+        } catch is CancellationError {
+            return "Input check cancelled"
+        } catch let failure as RecordingController.InputFailure {
+            DiagnosticLog.write("setupCheck: microphone engine failed error=\(failure.underlyingError)")
+            return recordInputStartFailure(failure)
+        } catch {
+            DiagnosticLog.write("setupCheck: recording failed error=\(error)")
+            return "Couldn’t save the test recording."
         }
     }
 

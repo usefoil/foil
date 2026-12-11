@@ -408,6 +408,7 @@ jobs:
               -only-testing:FoilUITests/FoilUITests/testActiveCleanupModeSelectorPersistsAndScreenshotsResult
               -only-testing:FoilUITests/FoilUITests/testFloatingStatusIsDisabledByDefault
               -only-testing:FoilUITests/FoilUITests/testMicrophoneDeniedShowsOpenSettingsAction
+              -only-testing:FoilUITests/FoilUITests/testRecordingInputFailureOffersMacMicrophoneInsteadOfPrivacySettings
               -only-testing:FoilUITests/FoilUITests/testAgentAccessStartupErrorFailsClosedInSettings
               -only-testing:FoilUITests/FoilUITests/testAgentActionRequiresVisibleFoilApproval
               -only-testing:FoilUITests/FoilUITests/testMixedVocabularyBatchCanOmitAndApplyOnceThenSurviveRelaunch
@@ -426,6 +427,7 @@ jobs:
               -only-testing:FoilUITests/FoilUITests/testProviderQADefaultsToGroqPreset
               -only-testing:FoilUITests/FoilUITests/testSimulatedRecordingUsesAsyncPasteWhenEnabled
               -only-testing:FoilUITests/FoilUITests/testSetupCheckCanBeRunInline
+              -only-testing:FoilUITests/FoilUITests/testRetryMicrophoneShowsEmptyCaptureResult
               -only-testing:FoilUITests/FoilUITests/testFloatingWarningShowsExpandedClipboardContext
               -only-testing:FoilUITests/FoilUITests/testControlCenterShowsSeededReadyState
               -only-testing:FoilUITests/FoilUITests/testAgentVocabularyProposalRemainsReviewableAfterAccessIsDisabled

@@ -4,6 +4,7 @@ import IOKit
 import IOKit.hid
 
 final class HotkeyMonitor {
+    var canStartRecording: (() -> Bool)?
     var onRecordingStarted: (() -> Void)?
     var onRecordingStopped: (() -> Void)?
     var onRecordingCancelled: (() -> Void)?
@@ -190,7 +191,7 @@ final class HotkeyMonitor {
                 let fnActive = event.flags.contains(Self.HotkeyChoice.globeFnFlag)
                 DiagnosticLog.write("flagsChanged: globeFn rawFlags=\(String(event.flags.rawValue, radix: 16)) fnActive=\(fnActive)")
                 handleKeyStateChange(pressed: fnActive)
-            } else if type == .keyDown && keyDown {
+            } else if type == .keyDown && pressTime != nil {
                 if !otherKeysDuringHold {
                     otherKeysDuringHold = true
                     onRecordingCancelled?()
@@ -204,7 +205,7 @@ final class HotkeyMonitor {
             let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
             if handleCustomHotkeyEvent(type: type, keyCode: keyCode, flags: event.flags) {
                 return nil
-            } else if type == .keyDown && keyDown {
+            } else if type == .keyDown && pressTime != nil {
                 if !otherKeysDuringHold {
                     otherKeysDuringHold = true
                     onRecordingCancelled?()
@@ -217,7 +218,7 @@ final class HotkeyMonitor {
             let targetActive = (rawFlags & deviceBit) != 0
             DiagnosticLog.write("flagsChanged: rawFlags=\(String(rawFlags, radix: 16)) deviceBit=\(String(deviceBit, radix: 16)) targetActive=\(targetActive)")
             handleKeyStateChange(pressed: targetActive)
-        } else if type == .keyDown && keyDown {
+        } else if type == .keyDown && pressTime != nil {
             if !otherKeysDuringHold {
                 otherKeysDuringHold = true
                 onRecordingCancelled?()
@@ -321,7 +322,7 @@ final class HotkeyMonitor {
 
         if usage == 0x0003 {  // Globe/Fn key on Apple Vendor Top Case page
             handleKeyStateChange(pressed: pressed)
-        } else if keyDown {
+        } else if pressTime != nil {
             if !otherKeysDuringHold {
                 otherKeysDuringHold = true
                 onRecordingCancelled?()
@@ -337,6 +338,9 @@ final class HotkeyMonitor {
         if pressed && !keyDown {
             keyDown = true
             otherKeysDuringHold = false
+            if recordingMode != .toggle || !toggleRecording {
+                guard canStartRecording?() != false else { return }
+            }
             pressTime = Date()
 
             if recordingMode == .toggle {
@@ -354,7 +358,8 @@ final class HotkeyMonitor {
             }
         } else if !pressed && keyDown {
             let wasSoloPress = !otherKeysDuringHold
-            let longEnough = pressTime.map {
+            let startedPress = pressTime
+            let longEnough = startedPress.map {
                 Date().timeIntervalSince($0) >= debounceInterval
             } ?? false
 
@@ -362,7 +367,7 @@ final class HotkeyMonitor {
             otherKeysDuringHold = false
             pressTime = nil
 
-            if recordingMode == .hold {
+            if recordingMode == .hold, startedPress != nil {
                 // Hold: key up stops or cancels
                 if wasSoloPress && longEnough {
                     onRecordingStopped?()

@@ -859,7 +859,12 @@ final class AudioRecorder: @unchecked Sendable {
     }
 
     private static func isKnownNonBluetoothInput(_ device: AudioDevice) -> Bool {
-        device.transport != .unknown && device.transport != .aggregate && !device.transport.isBluetooth
+        switch device.transport {
+        case .unknown, .aggregate, .virtual, .bluetooth, .bluetoothLE:
+            false
+        default:
+            true
+        }
     }
 
     private static func inputPolicyDescription(_ decision: InputPreparationDecision) -> String {
