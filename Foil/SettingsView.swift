@@ -678,22 +678,25 @@ struct SettingsView: View {
             .accessibilityIdentifier("settings.recordingModePicker")
             .onChange(of: appState.recordingMode) { _, _ in onHotkeyChanged?() }
 
-            Section("Recording Sounds") {
-                soundCuePicker(
-                    title: "Start",
-                    selection: $appState.recordingStartSoundCue,
-                    previewHelp: "Preview start sound",
-                    pickerIdentifier: "settings.recordingStartSoundPicker",
-                    previewIdentifier: "settings.recordingStartSoundPreviewButton"
-                )
+            Section("Recording Sound") {
+                HStack {
+                    Picker("End", selection: $appState.recordingEndSoundCue) {
+                        ForEach(RecordingSoundCue.allCases) { cue in
+                            Text(cue.displayName).tag(cue)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.recordingEndSoundPicker")
 
-                soundCuePicker(
-                    title: "End",
-                    selection: $appState.recordingEndSoundCue,
-                    previewHelp: "Preview end sound",
-                    pickerIdentifier: "settings.recordingEndSoundPicker",
-                    previewIdentifier: "settings.recordingEndSoundPreviewButton"
-                )
+                    Spacer()
+
+                    Button {
+                        soundPreviewPlayer.preview(appState.recordingEndSoundCue)
+                    } label: {
+                        Label("Preview", systemImage: "play.fill")
+                    }
+                    .help("Preview end sound")
+                    .accessibilityIdentifier("settings.recordingEndSoundPreviewButton")
+                }
             }
 
             Picker("Audio format", selection: $appState.selectedAudioFormat) {
@@ -805,33 +808,6 @@ struct SettingsView: View {
                     return
                 }
             }
-        }
-    }
-
-    private func soundCuePicker(
-        title: String,
-        selection: Binding<RecordingSoundCue>,
-        previewHelp: String,
-        pickerIdentifier: String,
-        previewIdentifier: String
-    ) -> some View {
-        HStack {
-            Picker(title, selection: selection) {
-                ForEach(RecordingSoundCue.allCases) { cue in
-                    Text(cue.displayName).tag(cue)
-                }
-            }
-            .accessibilityIdentifier(pickerIdentifier)
-
-            Spacer()
-
-            Button {
-                soundPreviewPlayer.preview(selection.wrappedValue)
-            } label: {
-                Label("Preview", systemImage: "play.fill")
-            }
-            .help(previewHelp)
-            .accessibilityIdentifier(previewIdentifier)
         }
     }
 

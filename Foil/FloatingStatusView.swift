@@ -53,7 +53,7 @@ struct LiveAudioSignifierView: View {
             Circle()
                 .fill(tint)
                 .frame(width: 10, height: 10)
-        case .processing:
+        case .starting, .processing:
             ProgressView()
                 .controlSize(.small)
                 .tint(tint)
@@ -82,7 +82,7 @@ struct LiveAudioSignifierView: View {
             let high: Float = appState.transcribingIconFrame == 0 ? 0.72 : 0.42
             let low: Float = appState.transcribingIconFrame == 0 ? 0.28 : 0.58
             return (0..<14).map { $0.isMultiple(of: 2) ? high : low }
-        case .idle, .success, .unverified, .clipboard, .error:
+        case .idle, .starting, .success, .unverified, .clipboard, .error:
             return []
         }
     }
@@ -95,6 +95,8 @@ struct LiveAudioSignifierView: View {
             case .clipboardFallback: return .clipboard
             case nil: return .idle
             }
+        case .startingRecording:
+            return .starting
         case .recording:
             return .recording
         case .transcribing:
@@ -110,7 +112,7 @@ struct LiveAudioSignifierView: View {
             .secondary
         case .recording:
             .red
-        case .processing:
+        case .starting, .processing:
             .blue
         case .unverified:
             .secondary
@@ -127,6 +129,8 @@ struct LiveAudioSignifierView: View {
         switch phase {
         case .idle:
             "Ready"
+        case .starting:
+            appState.statusText
         case .recording:
             "Recording audio level, \(appState.effectiveTranscriptProcessingMode.displayName)"
         case .processing:
@@ -141,6 +145,7 @@ struct LiveAudioSignifierView: View {
 
 enum LiveAudioSignifierPhase {
     case idle
+    case starting
     case recording
     case processing
     case success
@@ -172,7 +177,7 @@ struct LiveAudioLevelBars: View {
 
     private func barHeight(at index: Int) -> CGFloat {
         switch phase {
-        case .idle:
+        case .idle, .starting:
             return 4
         case .success, .unverified, .clipboard, .error:
             return index.isMultiple(of: 2) ? 6 : 4
@@ -184,7 +189,7 @@ struct LiveAudioLevelBars: View {
 
     private func opacity(at index: Int) -> Double {
         switch phase {
-        case .idle:
+        case .idle, .starting:
             return [0.35, 0.55, 0.35][index % 3]
         case .success, .unverified, .clipboard, .error:
             return index < 5 || index > barCount - 6 ? 0.25 : 0.7
@@ -345,7 +350,7 @@ struct FloatingStatusView: View {
         switch appState.status {
         case .idle, .error:
             true
-        case .recording, .transcribing:
+        case .startingRecording, .recording, .transcribing:
             false
         }
     }

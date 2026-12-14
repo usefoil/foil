@@ -63,7 +63,6 @@ enum RecordingSoundCue: String, CaseIterable, Identifiable {
         }
     }
 
-    static let defaultStart: RecordingSoundCue = .bottle
     static let defaultEnd: RecordingSoundCue = .pop
 }
 
@@ -84,11 +83,6 @@ final class SoundPlayer {
             self.playSystemSoundNamed = { _ in }
             self.hasInjectedSystemSoundPlayer = false
         }
-    }
-
-    @discardableResult
-    func playStartSound() -> Bool {
-        play(cue: selectedCue(forKey: Self.startCueKey, defaultCue: .defaultStart))
     }
 
     @discardableResult
@@ -136,6 +130,5 @@ final class SoundPlayer {
 }
 
 private extension SoundPlayer {
-    static let startCueKey = "recordingStartSoundCue"
     static let endCueKey = "recordingEndSoundCue"
 }

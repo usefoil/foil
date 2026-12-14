@@ -5,6 +5,9 @@ import Foundation
 
 @MainActor
 protocol RecordingControllerDelegate: AnyObject {
+    /// Called before preparing the microphone for dictation.
+    func recordingControllerDidBeginStartup(_ controller: RecordingController)
+
     /// Called when recording successfully starts.
     func recordingControllerDidStart(_ controller: RecordingController)
 
@@ -52,8 +55,6 @@ final class RecordingController {
     private let audioRecorder: any AudioRecording
     private let appState: AppState
     private let prepareInputRouteForRecording: (String?) -> AudioRecorder.InputPreparationResult
-    private let playStartCueBeforeRecording: () -> Bool
-    private let startCuePreRollNanoseconds: UInt64
     private let inputRouteSettleNanoseconds: UInt64
     private var recordingTimer: Timer?
     private var pendingStartTask: Task<Void, Never>?
@@ -70,8 +71,6 @@ final class RecordingController {
         appState: AppState,
         prepareInputDeviceForRecording: ((String?) -> AudioDeviceID?)? = nil,
         prepareInputRouteForRecording: ((String?) -> AudioRecorder.InputPreparationResult)? = nil,
-        playStartCueBeforeRecording: @escaping () -> Bool = { false },
-        startCuePreRollNanoseconds: UInt64 = 300_000_000,
         inputRouteSettleNanoseconds: UInt64 = 500_000_000
     ) {
         self.audioRecorder = audioRecorder
@@ -88,8 +87,6 @@ final class RecordingController {
         } else {
             self.prepareInputRouteForRecording = AudioRecorder.prepareInputRouteForRecording
         }
-        self.playStartCueBeforeRecording = playStartCueBeforeRecording
-        self.startCuePreRollNanoseconds = startCuePreRollNanoseconds
         self.inputRouteSettleNanoseconds = inputRouteSettleNanoseconds
         self.audioRecorder.levelUpdateHandler = { [weak appState] level in
             Task { @MainActor in
@@ -108,33 +105,13 @@ final class RecordingController {
             DiagnosticLog.write("RecordingController.startRecording: SKIPPED — transcription in flight")
             return
         }
-        guard appState.status != .recording else {
-            DiagnosticLog.write("RecordingController.startRecording: SKIPPED — already recording")
-            return
-        }
-        guard pendingStartTask == nil else {
-            DiagnosticLog.write("RecordingController.startRecording: SKIPPED — start already pending")
+        guard !appState.canCancelRecordingControl else {
+            DiagnosticLog.write("RecordingController.startRecording: SKIPPED — recording active or starting")
             return
         }
 
-        let playedStartCue = playStartCueBeforeRecording()
-        if playedStartCue, startCuePreRollNanoseconds > 0 {
-            DiagnosticLog.write(
-                "RecordingController.startRecording: waiting for start cue pre-roll ns=\(startCuePreRollNanoseconds)"
-            )
-            pendingStartTask = Task { @MainActor in
-                try? await Task.sleep(nanoseconds: startCuePreRollNanoseconds)
-                guard !Task.isCancelled else { return }
-                pendingStartTask = nil
-                beginRecording()
-            }
-            return
-        }
-
-        beginRecording()
-    }
-
-    private func beginRecording() {
+        appState.setStatus(.startingRecording)
+        delegate?.recordingControllerDidBeginStartup(self)
         let inputPreparation = prepareInputRouteForRecording(appState.selectedInputDeviceUID)
         let settleDelay = inputRouteSettleDelay(for: inputPreparation)
         if settleDelay > 0 {
@@ -162,6 +139,7 @@ final class RecordingController {
             DiagnosticLog.write("RecordingController.startRecording: started")
         } catch {
             isRecording = false
+            appState.setStatus(.idle)
             DiagnosticLog.write("RecordingController.startRecording: failed — \(error)")
             delegate?.recordingController(self, didFailWithError: error)
         }
@@ -207,7 +185,7 @@ final class RecordingController {
             DiagnosticLog.write("RecordingController.stopRecording: cancelling pending recording start")
             pendingStartTask.cancel()
             self.pendingStartTask = nil
-            isRecording = false
+            appState.setStatus(.idle)
             delegate?.recordingControllerDidCancel(self)
             return
         }
@@ -244,6 +222,9 @@ final class RecordingController {
         DiagnosticLog.write("RecordingController.cancelRecording")
         pendingStartTask?.cancel()
         pendingStartTask = nil
+        if appState.status == .startingRecording {
+            appState.setStatus(.idle)
+        }
         stopRecordingTimer()
         audioRecorder.cancelRecording()
         isRecording = false
@@ -254,6 +235,9 @@ final class RecordingController {
     func invalidateTimers() {
         pendingStartTask?.cancel()
         pendingStartTask = nil
+        if appState.status == .startingRecording {
+            appState.setStatus(.idle)
+        }
         recordingTimer?.invalidate()
         recordingTimer = nil
     }

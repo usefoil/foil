@@ -773,7 +773,7 @@ final class UITestingController {
     }
 
     #if DEBUG
-    private final class RecordingCueAcceptanceAudioStub: AudioRecording {
+    private final class RecordingAcceptanceAudioStub: AudioRecording {
         var levelUpdateHandler: ((Float) -> Void)?
 
         private let onStartRecording: () -> Void
@@ -801,41 +801,27 @@ final class UITestingController {
     }
     #endif
 
-    private func prepareRecordingCueAcceptance() {
+    private func prepareRecordingStartupAcceptance() {
         #if DEBUG
         clearRecordingEvents()
-        appState.soundEffectsEnabled = true
-        appState.recordingStartSoundCue = .submarine
-        appState.recordingEndSoundCue = .pop
         appState.updateAccessibilityState(isTrusted: true)
         appState.updateMicrophoneState(isReady: true)
         appState.apiKeyState = .ready
         appState.setStatus(.idle)
 
-        let defaults = AppState.uiTestingDefaults
-        let soundPlayer = SoundPlayer(defaults: defaults) { [weak self] systemSoundName in
-            self?.appendRecordingEvent("startCue", detail: systemSoundName)
-        }
-        let audioStub = RecordingCueAcceptanceAudioStub { [weak self] in
+        let audioStub = RecordingAcceptanceAudioStub { [weak self] in
             self?.appendRecordingEvent("audioRecorderStart")
         }
         let controller = RecordingController(
             audioRecorder: audioStub,
             appState: appState,
-            playStartCueBeforeRecording: { [weak self] in
-                let played = soundPlayer.playStartSound()
-                if played {
-                    self?.appendRecordingEvent("preRollScheduled")
-                }
-                return played
+            prepareInputRouteForRecording: { _ in
+                AudioRecorder.InputPreparationResult(deviceID: nil, didChangeDefaultInput: true)
             },
-            startCuePreRollNanoseconds: 300_000_000
+            inputRouteSettleNanoseconds: 3_000_000_000
         )
         onReplaceRecordingController(controller)
         writeStateSnapshot()
-        DiagnosticLog.write("UITesting: recording cue acceptance prepared")
-        #else
-        DiagnosticLog.write("UITesting: recording cue acceptance skipped outside DEBUG")
         #endif
     }
 
@@ -849,7 +835,7 @@ final class UITestingController {
         appState.recordingMode = .hold
         appState.setStatus(.idle)
 
-        let audioStub = RecordingCueAcceptanceAudioStub(
+        let audioStub = RecordingAcceptanceAudioStub(
             onStartRecording: { [weak self] in
                 self?.appendRecordingEvent("audioRecorderStart")
             },
@@ -860,8 +846,7 @@ final class UITestingController {
         let controller = RecordingController(
             audioRecorder: audioStub,
             appState: appState,
-            playStartCueBeforeRecording: { false },
-            startCuePreRollNanoseconds: 0
+            prepareInputDeviceForRecording: { _ in nil }
         )
         onReplaceRecordingController(controller)
         writeStateSnapshot()
@@ -1921,8 +1906,8 @@ final class UITestingController {
             onCancelTranscription()
         case "clearRecordingEvents":
             clearRecordingEvents()
-        case "prepareRecordingCueAcceptance":
-            prepareRecordingCueAcceptance()
+        case "prepareRecordingStartupAcceptance":
+            prepareRecordingStartupAcceptance()
         case "prepareHotkeySwitchingAcceptance":
             prepareHotkeySwitchingAcceptance()
         case "seedCleanupFallbackWarning":

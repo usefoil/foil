@@ -44,6 +44,7 @@ final class AppState {
 
     enum Status: Equatable {
         case idle
+        case startingRecording
         case recording
         case transcribing
         case error(String)
@@ -471,10 +472,6 @@ final class AppState {
 
     var soundEffectsEnabled: Bool = true {
         didSet { Self.defaults.set(soundEffectsEnabled, forKey: "soundEffectsEnabled") }
-    }
-
-    var recordingStartSoundCue: RecordingSoundCue = .defaultStart {
-        didSet { Self.defaults.set(recordingStartSoundCue.rawValue, forKey: "recordingStartSoundCue") }
     }
 
     var recordingEndSoundCue: RecordingSoundCue = .defaultEnd {
@@ -1724,7 +1721,7 @@ final class AppState {
     }
 
     var canCancelRecordingControl: Bool {
-        status == .recording
+        status == .startingRecording || status == .recording
     }
 
     var canCancelTranscriptionControl: Bool {
@@ -1736,13 +1733,13 @@ final class AppState {
         // Recovery stays visible even when detailed routine feedback is disabled.
         if isError || transientResult == .clipboardFallback { return true }
         guard showFloatingStatus else { return false }
-        if status == .recording || status == .transcribing { return true }
+        if canCancelRecordingControl || status == .transcribing { return true }
         return floatingStatusTransientVisible && transientResult != nil
     }
 
     var shouldShowLiveAudioSignifier: Bool {
         guard !shouldShowFloatingStatus else { return false }
-        if status == .recording || status == .transcribing { return true }
+        if canCancelRecordingControl || status == .transcribing { return true }
         if transientResult != nil && !floatingStatusDismissed { return true }
         return showIdleIndicator && status == .idle
     }
@@ -1784,6 +1781,8 @@ final class AppState {
             case nil:
                 return "waveform"
             }
+        case .startingRecording:
+            return "mic"
         case .recording:
             return "waveform.circle.fill"
         case .transcribing:
@@ -1796,6 +1795,7 @@ final class AppState {
     var statusText: String {
         switch status {
         case .idle: isSetupReady ? "Ready" : "Setup needed"
+        case .startingRecording: "Opening microphone…"
         case .recording: "Recording..."
         case .transcribing: "Transcribing..."
         case .error(let msg): msg
@@ -1881,6 +1881,17 @@ final class AppState {
                     primaryAction: nil
                 )
             }
+        case .startingRecording:
+            return SessionPresentation(
+                title: statusText,
+                detail: recordingMode == .hold
+                    ? "Release \(hotkeyLabel) to cancel"
+                    : "Press \(hotkeyLabel) again to cancel",
+                timerText: nil,
+                systemImage: menuBarIcon,
+                tone: .progress,
+                primaryAction: nil
+            )
         case .recording:
             let instruction = recordingMode == .hold
                 ? "Release \(hotkeyLabel) to send"
@@ -2196,7 +2207,6 @@ final class AppState {
             for key in [
                 "onboardingStep",
                 "soundEffectsEnabled",
-                "recordingStartSoundCue",
                 "recordingEndSoundCue",
                 "transcriptionProvider",
                 "transcriptionProviderPreset",
@@ -2254,7 +2264,6 @@ final class AppState {
             || storedProviderChoices["transcriptionProvider"] != nil
         defaults.register(defaults: [
             "soundEffectsEnabled": true,
-            "recordingStartSoundCue": RecordingSoundCue.defaultStart.rawValue,
             "recordingEndSoundCue": RecordingSoundCue.defaultEnd.rawValue,
             "transcriptionProvider": TranscriptionProviderID.groq.rawValue,
             "transcriptionProviderPreset": TranscriptionProviderPresetID.groq.rawValue,
@@ -2298,8 +2307,6 @@ final class AppState {
         // Load persisted values into stored properties.
         // didSet does NOT fire during init, so no redundant writes.
         soundEffectsEnabled = defaults.bool(forKey: "soundEffectsEnabled")
-        recordingStartSoundCue = RecordingSoundCue(rawValue: defaults.string(forKey: "recordingStartSoundCue") ?? "")
-            ?? .defaultStart
         recordingEndSoundCue = RecordingSoundCue(rawValue: defaults.string(forKey: "recordingEndSoundCue") ?? "")
             ?? .defaultEnd
         let persistedProviderID = TranscriptionProviderID(rawValue: defaults.string(forKey: "transcriptionProvider") ?? "") ?? .groq
@@ -2837,13 +2844,13 @@ final class AppState {
             transcriptionStage = nil
             resetAudioLevels()
             break
-        case .recording:
+        case .startingRecording, .recording:
             transcriptionStage = nil
             resetAudioLevels()
             floatingStatusDismissed = false
             floatingStatusTransientVisible = false
             transientResult = nil
-            feedbackMessage = "Recording..."
+            feedbackMessage = statusText
             lastPasteSummary = nil
             clipboardFeedback = nil
         case .transcribing:

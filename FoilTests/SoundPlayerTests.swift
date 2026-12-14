@@ -15,30 +15,6 @@ final class SoundPlayerTests: XCTestCase {
         defaults = nil
     }
 
-    func testStartSoundUsesBottleCueWhenEnabledByDefault() {
-        var systemCueNames: [String] = []
-        let player = SoundPlayer(
-            defaults: defaults,
-            playSystemSoundNamed: { systemCueNames.append($0) }
-        )
-
-        player.playStartSound()
-
-        XCTAssertEqual(systemCueNames, ["Bottle"])
-    }
-
-    func testStartSoundDoesNotPlayWhenSoundEffectsAreDisabled() {
-        defaults.set(false, forKey: "soundEffectsEnabled")
-        var requestedNames: [String] = []
-        let player = SoundPlayer(defaults: defaults, playSystemSoundNamed: { name in
-            requestedNames.append(name)
-        })
-
-        player.playStartSound()
-
-        XCTAssertTrue(requestedNames.isEmpty)
-    }
-
     func testStopSoundUsesSystemPopCueWhenEnabledByDefault() {
         var requestedNames: [String] = []
         let player = SoundPlayer(defaults: defaults, playSystemSoundNamed: { name in
@@ -62,21 +38,7 @@ final class SoundPlayerTests: XCTestCase {
         XCTAssertTrue(requestedNames.isEmpty)
     }
 
-    func testStartSoundCanBeDisabledIndependently() {
-        defaults.set(RecordingSoundCue.none.rawValue, forKey: "recordingStartSoundCue")
-        var systemCueNames: [String] = []
-        let player = SoundPlayer(
-            defaults: defaults,
-            playSystemSoundNamed: { systemCueNames.append($0) }
-        )
-
-        player.playStartSound()
-        player.playStopSound()
-
-        XCTAssertEqual(systemCueNames, ["Pop"])
-    }
-
-    func testStopSoundCanBeDisabledIndependently() {
+    func testStopSoundCanBeDisabled() {
         defaults.set(RecordingSoundCue.none.rawValue, forKey: "recordingEndSoundCue")
         var systemCueNames: [String] = []
         let player = SoundPlayer(
@@ -84,13 +46,12 @@ final class SoundPlayerTests: XCTestCase {
             playSystemSoundNamed: { systemCueNames.append($0) }
         )
 
-        player.playStartSound()
         player.playStopSound()
 
-        XCTAssertEqual(systemCueNames, ["Bottle"])
+        XCTAssertTrue(systemCueNames.isEmpty)
     }
 
-    func testStartAndStopCanUseSeparateSelectedCues() {
+    func testLegacyStartCueDoesNotOverrideSelectedStopCue() {
         defaults.set(RecordingSoundCue.ping.rawValue, forKey: "recordingStartSoundCue")
         defaults.set(RecordingSoundCue.glass.rawValue, forKey: "recordingEndSoundCue")
         var systemCueNames: [String] = []
@@ -99,10 +60,9 @@ final class SoundPlayerTests: XCTestCase {
             playSystemSoundNamed: { systemCueNames.append($0) }
         )
 
-        player.playStartSound()
         player.playStopSound()
 
-        XCTAssertEqual(systemCueNames, ["Ping", "Glass"])
+        XCTAssertEqual(systemCueNames, ["Glass"])
     }
 
     func testAllBuiltInSystemSoundCuesMapToAvailableSystemSoundFiles() {
@@ -117,14 +77,12 @@ final class SoundPlayerTests: XCTestCase {
         }
     }
 
-    func testGlobalSoundEffectsToggleOverridesSelectedStartAndEndCues() {
+    func testGlobalSoundEffectsToggleOverridesSelectedStopCueAndPreview() {
         defaults.set(false, forKey: "soundEffectsEnabled")
-        defaults.set(RecordingSoundCue.glass.rawValue, forKey: "recordingStartSoundCue")
         defaults.set(RecordingSoundCue.tink.rawValue, forKey: "recordingEndSoundCue")
         var systemCueNames: [String] = []
         let player = SoundPlayer(defaults: defaults, playSystemSoundNamed: { systemCueNames.append($0) })
 
-        player.playStartSound()
         player.playStopSound()
         player.preview(.pop)
 

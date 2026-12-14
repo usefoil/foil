@@ -274,17 +274,19 @@ struct FoilHomeView: View {
 
     private var primaryControlTitle: String {
         if appState.canStopRecordingControl { return "Stop" }
-        if appState.canCancelTranscriptionControl { return "Cancel" }
+        if appState.canCancelRecordingControl || appState.canCancelTranscriptionControl { return "Cancel" }
         return "Record"
     }
 
     private var primaryControlEnabled: Bool {
-        appState.canStartRecordingControl || appState.canStopRecordingControl || appState.canCancelTranscriptionControl
+        appState.canStartRecordingControl || appState.canCancelRecordingControl || appState.canCancelTranscriptionControl
     }
 
     private func runPrimaryControl() {
         if appState.canStopRecordingControl {
             onStopRecording?()
+        } else if appState.canCancelRecordingControl {
+            onCancelRecording?()
         } else if appState.canCancelTranscriptionControl {
             onCancelTranscription?()
         } else {

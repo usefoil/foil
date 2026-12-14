@@ -420,7 +420,7 @@ jobs:
               -only-testing:FoilUITests/FoilUITests/testProviderQALocalWhisperStartingShowsStopControlAndBuildIdentity
               -only-testing:FoilUITests/FoilUITests/testCustomHotkeyRecorderIsAccessibleButton
               -only-testing:FoilUITests/FoilUITests/testSimulatedRecordingFailureKeepsRetryVisibleInHistory
-              -only-testing:FoilUITests/FoilUITests/testSelectedStartCueIsUsedBeforeRecorderStarts
+              -only-testing:FoilUITests/FoilUITests/testRecordingIndicatorShowsMicrophoneStartupBeforeRecording
           - shard: balanced-d
             tests: >-
               -only-testing:FoilUITests/FoilUITests/testAppShellHistoryBulletizeTransformPreservesBulletFormatInDetail

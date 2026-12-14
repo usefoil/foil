@@ -338,6 +338,8 @@ enum DiagnosticLog {
         switch status {
         case .idle:
             return "idle"
+        case .startingRecording:
+            return "startingRecording"
         case .recording:
             return "recording"
         case .transcribing:
