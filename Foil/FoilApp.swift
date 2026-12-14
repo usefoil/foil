@@ -466,6 +466,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     @ViewBuilder
     var menuBarLabel: some View {
         switch appState.status {
+        case .startingRecording:
+            Image(systemName: appState.menuBarIcon)
+                .foregroundStyle(.blue)
+                .accessibilityLabel(appState.statusText)
         case .recording:
             HStack(spacing: 4) {
                 LiveAudioLevelBars(
@@ -578,10 +582,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         DiagnosticLog.write("applicationDidFinishLaunching: updater ready")
         recordingController = RecordingController(
             audioRecorder: audioRecorder,
-            appState: appState,
-            playStartCueBeforeRecording: { [weak self] in
-                self?.soundPlayer.playStartSound() ?? false
-            }
+            appState: appState
         )
         recordingController.delegate = self
         transcriptionController = TranscriptionController(
@@ -1510,7 +1511,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func captureTargetThenStartRecording() {
-        guard appState.status != .recording, appState.status != .transcribing,
+        guard !appState.canCancelRecordingControl, !appState.canCancelTranscriptionControl,
               !appState.isSetupCheckRunning else { return }
         recordingIsOnboardingPractice = appState.onboardingPracticeActive
         if recordingIsOnboardingPractice {
@@ -2256,8 +2257,13 @@ extension AppDelegate: TranscriptionControllerDelegate {
 // MARK: - RecordingControllerDelegate
 
 extension AppDelegate: RecordingControllerDelegate {
+    func recordingControllerDidBeginStartup(_ controller: RecordingController) {
+        syncFloatingStatusPanels()
+    }
+
     func recordingControllerDidStart(_ controller: RecordingController) {
         DiagnosticLog.write("AppDelegate: recordingControllerDidStart")
+        syncFloatingStatusPanels()
         appState.clearRecordingInputFailure()
         appState.updateMicrophoneState(isReady: true)
         postBuiltInMicBluetoothGuidanceIfNeeded()
@@ -2305,6 +2311,7 @@ extension AppDelegate: RecordingControllerDelegate {
         appState.setStatus(.idle)
         appState.feedbackMessage = "Recording cancelled"
         pasteController.clearPendingTarget()
+        syncFloatingStatusPanels()
     }
 
     func recordingController(_ controller: RecordingController, didFailWithError error: Error) {
@@ -2318,6 +2325,7 @@ extension AppDelegate: RecordingControllerDelegate {
         } else {
             appState.showError("Couldn’t save the recording.")
         }
+        syncFloatingStatusPanels()
     }
 
     private func recordInputStartFailure(_ failure: RecordingController.InputFailure) -> String {

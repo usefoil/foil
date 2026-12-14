@@ -6,11 +6,16 @@ import XCTest
 
 @MainActor
 final class RecordingControllerDelegateSpy: RecordingControllerDelegate {
+    private(set) var didBeginStartupCount = 0
     private(set) var didStartCount = 0
     private(set) var didStopCalls: [(url: URL, format: AudioFormat)] = []
     private(set) var didStopWithNoAudioCount = 0
     private(set) var didCancelCount = 0
     private(set) var didFailErrors: [Error] = []
+
+    func recordingControllerDidBeginStartup(_ controller: RecordingController) {
+        didBeginStartupCount += 1
+    }
 
     func recordingControllerDidStart(_ controller: RecordingController) {
         didStartCount += 1
@@ -292,10 +297,16 @@ final class RecordingControllerMockTests: XCTestCase {
         controller.delegate = spy
 
         controller.startRecording()
+        controller.startRecording()
 
         XCTAssertEqual(events, ["prepareRoute"])
         XCTAssertEqual(mock.startRecordingCallCount, 0)
         XCTAssertFalse(controller.isRecording)
+        XCTAssertEqual(spy.didBeginStartupCount, 1)
+        XCTAssertEqual(appState.status, .startingRecording)
+        XCTAssertTrue(appState.canCancelRecordingControl)
+        XCTAssertFalse(appState.canStopRecordingControl)
+        XCTAssertNil(appState.recordingStartTime)
 
         try await Task.sleep(nanoseconds: 50_000_000)
 
@@ -327,6 +338,7 @@ final class RecordingControllerMockTests: XCTestCase {
 
         controller.startRecording()
         controller.stopRecording()
+        XCTAssertEqual(appState.status, .idle)
         try await Task.sleep(nanoseconds: 80_000_000)
 
         XCTAssertEqual(events, ["prepareRoute"])
@@ -371,86 +383,19 @@ final class RecordingControllerMockTests: XCTestCase {
         XCTAssertEqual(spy.didStopCalls.first?.url, expectedURL)
     }
 
-    func testStartCuePlaysBeforeAudioRecorderStarts() {
-        var events: [String] = []
+    func testStableInputStartsImmediatelyAfterPublishingStartupFeedback() {
         mock.onStartRecording = {
-            events.append("audioRecorderStart")
+            XCTAssertEqual(self.spy.didBeginStartupCount, 1)
+            XCTAssertEqual(self.appState.status, .startingRecording)
+            XCTAssertFalse(self.controller.isRecording)
         }
-        controller = RecordingController(
-            audioRecorder: mock,
-            appState: appState,
-            prepareInputDeviceForRecording: { _ in nil },
-            playStartCueBeforeRecording: {
-                events.append("startCue")
-                return true
-            },
-            startCuePreRollNanoseconds: 0
-        )
-        controller.delegate = spy
 
         controller.startRecording()
 
-        XCTAssertEqual(events, ["startCue", "audioRecorderStart"])
         XCTAssertEqual(mock.startRecordingCallCount, 1)
         XCTAssertTrue(controller.isRecording)
-    }
-
-    func testStartCuePreRollDelaysAudioRecorderStart() async throws {
-        var events: [String] = []
-        mock.onStartRecording = {
-            events.append("audioRecorderStart")
-        }
-        controller = RecordingController(
-            audioRecorder: mock,
-            appState: appState,
-            prepareInputDeviceForRecording: { _ in nil },
-            playStartCueBeforeRecording: {
-                events.append("startCue")
-                return true
-            },
-            startCuePreRollNanoseconds: 20_000_000
-        )
-        controller.delegate = spy
-
-        controller.startRecording()
-
-        XCTAssertEqual(events, ["startCue"])
-        XCTAssertEqual(mock.startRecordingCallCount, 0)
-        XCTAssertFalse(controller.isRecording)
-
-        try await Task.sleep(nanoseconds: 50_000_000)
-
-        XCTAssertEqual(events, ["startCue", "audioRecorderStart"])
-        XCTAssertEqual(mock.startRecordingCallCount, 1)
-        XCTAssertTrue(controller.isRecording)
-    }
-
-    func testStopDuringStartCuePreRollCancelsAudioRecorderStart() async throws {
-        var events: [String] = []
-        mock.onStartRecording = {
-            events.append("audioRecorderStart")
-        }
-        controller = RecordingController(
-            audioRecorder: mock,
-            appState: appState,
-            prepareInputDeviceForRecording: { _ in nil },
-            playStartCueBeforeRecording: {
-                events.append("startCue")
-                return true
-            },
-            startCuePreRollNanoseconds: 50_000_000
-        )
-        controller.delegate = spy
-
-        controller.startRecording()
-        controller.stopRecording()
-        try await Task.sleep(nanoseconds: 80_000_000)
-
-        XCTAssertEqual(events, ["startCue"])
-        XCTAssertEqual(mock.startRecordingCallCount, 0)
-        XCTAssertFalse(controller.isRecording)
-        XCTAssertEqual(spy.didStartCount, 0)
-        XCTAssertEqual(spy.didCancelCount, 1)
+        XCTAssertEqual(appState.status, .recording)
+        XCTAssertEqual(spy.didStartCount, 1)
     }
 
     // MARK: - testStartRecordingFailureSetsError
@@ -463,7 +408,7 @@ final class RecordingControllerMockTests: XCTestCase {
 
         XCTAssertEqual(mock.startRecordingCallCount, 1)
         XCTAssertFalse(controller.isRecording)
-        XCTAssertNotEqual(appState.status, .recording)
+        XCTAssertEqual(appState.status, .idle)
         XCTAssertEqual(spy.didStartCount, 0)
         XCTAssertEqual(spy.didFailErrors.count, 1)
     }

@@ -354,7 +354,7 @@ struct OnboardingView: View {
     }
 
     private var canAdvance: Bool {
-        guard !isChecking, appState.status != .recording, appState.status != .transcribing else { return false }
+        guard !isChecking, !appState.canCancelRecordingControl, !appState.canCancelTranscriptionControl else { return false }
         switch currentStep {
         case 1:
             if appState.effectiveTranscriptionMode == .managedLocal {
@@ -379,19 +379,22 @@ struct OnboardingView: View {
                     Text(appState.hotkeyDisplayName).tag(HotkeyMonitor.HotkeyChoice.custom)
                 }
             }
-            .disabled(appState.status == .recording || appState.status == .transcribing)
+            .disabled(appState.canCancelRecordingControl || appState.canCancelTranscriptionControl)
             .onChange(of: appState.hotkeyChoice) { _, _ in onHotkeyChanged?() }
             Picker("Recording mode", selection: $appState.recordingMode) {
                 Text("Hold to record").tag(HotkeyMonitor.RecordingMode.hold)
                 Text("Press to start / stop").tag(HotkeyMonitor.RecordingMode.toggle)
             }
-            .disabled(appState.status == .recording || appState.status == .transcribing)
+            .disabled(appState.canCancelRecordingControl || appState.canCancelTranscriptionControl)
             .onChange(of: appState.recordingMode) { _, _ in onHotkeyChanged?() }
             Text(appState.dictationInstruction).font(.headline)
             Text("Try saying: ‘This is my first dictation with Foil.’")
             Text("Input: \(AudioRecorder.availableInputDevices().first(where: { $0.uid == appState.selectedInputDeviceUID })?.name ?? "System default microphone")")
                 .font(.caption)
-            if appState.status == .recording {
+            if appState.status == .startingRecording {
+                ProgressView(appState.statusText)
+                Button("Cancel") { onEndPractice?() }
+            } else if appState.status == .recording {
                 LiveAudioLevelBars(levels: appState.audioLevelHistory, phase: .recording, barCount: 14, height: 26, tint: FoilTheme.midTeal)
                 Button("Stop and transcribe") { onStopPractice?() }
             } else if appState.status == .transcribing {
@@ -471,13 +474,13 @@ struct OnboardingView: View {
                 } label: {
                     Label("Back", systemImage: "chevron.left")
                 }
-                .disabled(isChecking || appState.status == .recording || appState.status == .transcribing)
+                .disabled(isChecking || appState.canCancelRecordingControl || appState.canCancelTranscriptionControl)
                 .accessibilityIdentifier("onboarding.backButton")
             }
 
             if let onDefer {
                 Button("Finish setup later", action: onDefer)
-                    .disabled(isChecking || appState.status == .recording || appState.status == .transcribing)
+                    .disabled(isChecking || appState.canCancelRecordingControl || appState.canCancelTranscriptionControl)
                     .accessibilityIdentifier("onboarding.deferButton")
             }
             Spacer()
@@ -507,7 +510,7 @@ struct OnboardingView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(FoilTheme.deepTeal)
-                .disabled(!appState.isSetupReady || !appState.hasPracticeTranscript || appState.status == .recording || appState.status == .transcribing)
+                .disabled(!appState.isSetupReady || !appState.hasPracticeTranscript || appState.canCancelRecordingControl || appState.canCancelTranscriptionControl)
                 .accessibilityIdentifier("onboarding.getStartedButton")
             }
         }

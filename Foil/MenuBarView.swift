@@ -824,6 +824,8 @@ struct MenuBarView: View {
         switch appState.status {
         case .idle:
             "checkmark.circle"
+        case .startingRecording:
+            "mic"
         case .recording:
             "record.circle"
         case .transcribing:

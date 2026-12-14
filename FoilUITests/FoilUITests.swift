@@ -2225,47 +2225,33 @@ final class FoilUITests: XCTestCase {
         XCTAssertTrue(recorder.label.contains("Custom keyboard shortcut") || recorder.label == "Record shortcut", app.debugDescription)
     }
 
-    func testRecordingSoundPickersShowBuiltInDefaults() {
+    func testRecordingEndSoundShowsBuiltInDefault() {
         relaunchWithArguments(["--ui-testing", "--reset-defaults", "--seed-history", "--settings-tab-recording"])
         openSettingsPanel()
 
         let startPicker = app.popUpButtons["settings.recordingStartSoundPicker"]
         let endPicker = app.popUpButtons["settings.recordingEndSoundPicker"]
 
-        XCTAssertTrue(startPicker.waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertTrue(endPicker.waitForExistence(timeout: 2), app.debugDescription)
-        XCTAssertEqual(startPicker.value as? String, "Bottle")
+        XCTAssertFalse(startPicker.exists)
         XCTAssertEqual(endPicker.value as? String, "Pop")
-        XCTAssertTrue(app.buttons["settings.recordingStartSoundPreviewButton"].exists)
         XCTAssertTrue(app.buttons["settings.recordingEndSoundPreviewButton"].exists)
     }
 
-    func testSelectedStartCueIsUsedBeforeRecorderStarts() {
+    func testRecordingIndicatorShowsMicrophoneStartupBeforeRecording() {
         relaunchWithArguments(["--ui-testing", "--reset-defaults", "--seed-history", "--settings-tab-recording"])
 
-        postUITestCommand(appCommandNotification, userInfo: ["command": "prepareRecordingCueAcceptance"])
+        postUITestCommand(appCommandNotification, userInfo: ["command": "prepareRecordingStartupAcceptance"])
         postUITestCommand(appCommandNotification, userInfo: ["command": "startRecording"])
 
-        let state = waitForUITestStateSnapshot { snapshot in
-            snapshot.recordingEvents.contains { $0.name == "audioRecorderStart" }
-        }
-
-        guard let events = state?.recordingEvents else {
-            XCTFail("Expected recording events in UI-test state snapshot")
-            return
-        }
-
-        let soundEvent = requireRecordingEvent(named: "startCue", in: events)
-        let preRollEvent = requireRecordingEvent(named: "preRollScheduled", in: events)
-        let recorderEvent = requireRecordingEvent(named: "audioRecorderStart", in: events)
-
-        XCTAssertEqual(soundEvent.detail, "Submarine")
-        XCTAssertLessThan(soundEvent.uptimeNanoseconds, preRollEvent.uptimeNanoseconds)
-        XCTAssertLessThan(preRollEvent.uptimeNanoseconds, recorderEvent.uptimeNanoseconds)
-        XCTAssertGreaterThanOrEqual(
-            recorderEvent.uptimeNanoseconds - soundEvent.uptimeNanoseconds,
-            250_000_000,
-            "Recorder should not open until the selected start cue has time to play"
+        let signifier = app.descendants(matching: .any)["liveAudioSignifier.capsule"]
+        XCTAssertTrue(
+            waitForElementLabelOrValue(signifier, containing: "Opening microphone…", timeout: 2),
+            app.debugDescription
+        )
+        XCTAssertTrue(
+            waitForElementLabelOrValue(signifier, containing: "Recording audio level", timeout: 5),
+            app.debugDescription
         )
     }
 

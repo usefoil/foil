@@ -30,7 +30,7 @@
       "testFloatingStatusShowsRecordingByDefault",
       "testLiveAudioSignifierIncludesActiveCleanupModeWhileRecording",
       "testFloatingStatusIsDisabledByDefault",
-      "testRecordingSoundPickersShowBuiltInDefaults",
+      "testRecordingEndSoundShowsBuiltInDefault",
       "testHelpButtonTargetsCanonicalTroubleshootingURL",
       "testAgentAccessDefaultsOffCopiesCommandAndPersistsUntilDisabled",
       "testLocalCorrectionCreatePreviewEditDisableAndRelaunch"
@@ -63,7 +63,7 @@
       "testFloatingStatusShowsActiveCleanupModeWhileRecording",
       "testLiveAudioSignifierUsesEffectiveCleanupModeWhenCleanupUnavailable",
       "testMovedPreferencesLiveInSettingsPanes",
-      "testSelectedStartCueIsUsedBeforeRecorderStarts",
+      "testRecordingIndicatorShowsMicrophoneStartupBeforeRecording",
       "testOnboardingNotShownForReturningUser",
       "testAgentAccessStartupErrorFailsClosedInSettings"
     ],
