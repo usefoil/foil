@@ -1,3 +1,8 @@
+## [1.16.2](https://github.com/usefoil/foil/compare/v1.16.1...v1.16.2) (2026-12-14)
+
+- Start speaking sooner when you use your dictation shortcut. Foil shows when your microphone is opening and when recording starts, without waiting for a start sound.
+
+
 ## [1.16.1](https://github.com/usefoil/foil/compare/v1.16.0...v1.16.1) (2026-12-11)
 
 - Keep listening through AirPods or other Bluetooth headphones while you dictate. Foil uses your Mac’s microphone or another available non-Bluetooth mic to keep playback clear.

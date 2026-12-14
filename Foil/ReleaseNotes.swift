@@ -17,6 +17,13 @@ struct ReleaseNote: Equatable, Identifiable {
 enum ReleaseNotes {
     static let recent: [ReleaseNote] = [
         ReleaseNote(
+            title: "1.16.2",
+            date: "December 14, 2026",
+            highlights: [
+                "Start speaking sooner when you use your dictation shortcut. Foil shows when your microphone is opening and when recording starts, without waiting for a start sound."
+            ]
+        ),
+        ReleaseNote(
             title: "1.16.1",
             date: "December 11, 2026",
             highlights: [
