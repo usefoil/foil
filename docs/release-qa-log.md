@@ -6,15 +6,31 @@ publishing.
 
 ## Current Public Install Status
 
-- Current public release: Foil `v1.15.1` build `54`.
+- Current public release: Foil `v1.16.2` build `57`.
 - Primary install path: Homebrew tap `mean-weasel/foil`, backed by public tap repository `mean-weasel/homebrew-foil`.
 - Verified command:
   `brew tap mean-weasel/foil https://github.com/mean-weasel/homebrew-foil`
   then `brew install --cask foil`.
-- Manual fallback: [GitHub release v1.15.1](https://github.com/usefoil/foil/releases/tag/v1.15.1), asset `Foil-1.15.1-macos.dmg`.
-- Public cask status: `Casks/foil.rb` version `1.15.1`, SHA-256 `ed095a3f5bd5def5bad6da3f8f6419abc778c74fc9f025f08db3d544a2d70154`, matching the public DMG, its `.sha256` file, and GitHub asset digest.
-- Release/cask metadata and a disposable public-cask extraction were verified on 2026-10-20; see the v1.15.1 record below.
+- Manual fallback: [GitHub release v1.16.2](https://github.com/usefoil/foil/releases/tag/v1.16.2), asset `Foil-1.16.2-macos.dmg`.
+- Public cask status: `Casks/foil.rb` version `1.16.2`, SHA-256 `f37ce003c47ce40cfb6d5ea7b19079e912e0c2b4de3d85bc1c85caedd82bfcb9`, matching the public DMG, its `.sha256` file, and GitHub asset digest.
+- The website release drift check verified the release and cask on 2026-12-22.
 - Remaining external smoke: run a true fresh-machine or disposable fresh-user onboarding walkthrough; earlier current-account and release checks do not replace that row. Use `docs/fresh-machine-homebrew-onboarding-smoke.md`.
+
+## v1.17.0 Release Candidate
+
+On December 22, 2026 the release owner approved both What’s New highlights
+for 1.17.0 (58), including the beta requirement and opt-in sharing.
+The changelog and bundled copy match. Local Release compilation with warnings
+as errors passed, the app reports 1.17.0 (58) and strict signature verification
+passed. Focused unit tests passed (280 passed, three opt-in skips). See the
+release PR for hosted checks and signed QA results.
+
+Before publishing, check the notarized candidate on a Mac with sharing off.
+Pair only after matching the codes, dictate from the iPhone beta, then revoke
+the phone and verify that it can no longer send clips. Check normal Mac
+dictation and the release checklist below. No local Mac UI tests were run.
+After publishing, verify the public download, checksum, Sparkle feed and cask
+before changing the website install instructions or inviting iPhone testers.
 
 ## v1.16.0 Release Candidate
 

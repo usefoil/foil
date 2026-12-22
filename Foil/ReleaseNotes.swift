@@ -17,6 +17,14 @@ struct ReleaseNote: Equatable, Identifiable {
 enum ReleaseNotes {
     static let recent: [ReleaseNote] = [
         ReleaseNote(
+            title: "1.17.0",
+            date: "December 22, 2026",
+            highlights: [
+                "Dictate on your iPhone using the local Whisper model on your Mac. Pair over the same Wi-Fi network in iPhone Dictation. Requires the Foil iPhone beta.",
+                "Choose which iPhones can connect, rename them, and revoke access at any time. Sharing is off by default."
+            ]
+        ),
+        ReleaseNote(
             title: "1.16.2",
             date: "December 14, 2026",
             highlights: [
