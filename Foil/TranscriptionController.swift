@@ -173,6 +173,9 @@ final class TranscriptionController {
         appContext: CleanupAppContext? = nil,
         processingSnapshot: TranscriptProcessingSnapshot? = nil
     ) async {
+        let started = Date()
+        var outcome: DictationActivity.Event = .failed
+        defer { appState.wifiDictation.activity.record(outcome, started: started) }
         DiagnosticLog.write("TranscriptionController.transcribe: url=\(audioURL.lastPathComponent) format=\(format.rawValue)")
 
         delegate?.transcriptionController(self, didStartTranscribing: audioURL)
@@ -229,6 +232,7 @@ final class TranscriptionController {
                 )
                 guard !TranscriptionService.isNoRecognizableAudioTranscript(rawText) else {
                     DiagnosticLog.write("TranscriptionController: provider returned no recognizable audio")
+                    outcome = .noSpeech
                     delegate?.transcriptionController(
                         self,
                         didDetectNoRecognizableAudio: audioURL,
@@ -243,6 +247,7 @@ final class TranscriptionController {
                 if isPractice {
                     // Practice tests the selected transcription path, without a second provider or usage record.
                     try Task.checkCancellation()
+                    outcome = .transcribed
                     delegate?.transcriptionController(
                         self,
                         didTranscribe: formatted.text,
@@ -268,6 +273,7 @@ final class TranscriptionController {
 
             try Task.checkCancellation()
             DiagnosticLog.write("TranscriptionController: success textLength=\(text.count) cleanupFailed=\(cleanupFailed)")
+            outcome = .transcribed
             delegate?.transcriptionController(
                 self,
                 didTranscribe: text,
@@ -280,6 +286,7 @@ final class TranscriptionController {
                 recordUsageEvent(for: processingResult, appContext: appContext)
             }
         } catch is CancellationError {
+            outcome = .cancelled
             try? FileManager.default.removeItem(at: audioURL)
             DiagnosticLog.write("TranscriptionController: cancelled")
             return
@@ -299,6 +306,9 @@ final class TranscriptionController {
 
     /// Retry a previously failed transcription record.
     func retryTranscription(record: TranscriptionRecord) async {
+        let started = Date()
+        var outcome: DictationActivity.Event = .failed
+        defer { appState.wifiDictation.activity.record(outcome, started: started) }
         guard let audioURL = record.audioFileURL else {
             DiagnosticLog.write("TranscriptionController.retryTranscription: no audioFileURL on record")
             let sentinelError = NoApiKeyError()
@@ -344,6 +354,7 @@ final class TranscriptionController {
             )
             guard !TranscriptionService.isNoRecognizableAudioTranscript(rawText) else {
                 DiagnosticLog.write("TranscriptionController.retryTranscription: provider returned no recognizable audio")
+                outcome = .noSpeech
                 delegate?.transcriptionController(
                     self,
                     didDetectNoRecognizableAudio: audioURL,
@@ -364,6 +375,7 @@ final class TranscriptionController {
                 snapshot: processingSnapshot
             )
             DiagnosticLog.write("TranscriptionController.retryTranscription: success cleanupFailed=\(processed.cleanupFailed)")
+            outcome = .transcribed
             delegate?.transcriptionController(
                 self,
                 didTranscribe: processed.text,
@@ -373,6 +385,7 @@ final class TranscriptionController {
                 localCorrectionFallbackReason: processed.localCorrectionFallbackReason
             )
         } catch is CancellationError {
+            outcome = .cancelled
             DiagnosticLog.write("TranscriptionController.retryTranscription: cancelled")
             return
         } catch {

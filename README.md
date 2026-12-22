@@ -101,6 +101,10 @@ Foil's copied bootstrap command into the task.
 See the [Agent Access guide](docs/agent-access.md) for the complete review, scope,
 privacy, and shutdown workflow.
 
+## Experimental iPhone dictation
+
+The companion iOS prototype can send a finished clip over encrypted local Wi-Fi to the active local Whisper model on this Mac. See [pairing, limits and test evidence](docs/iphone-wifi-dictation.md).
+
 ## Privacy
 
 - API keys are stored in the macOS Keychain.

@@ -66,10 +66,8 @@ final class LocalPairingBridgeTests: XCTestCase {
     }
 
     func testBridgeIsOffByDefaultAndDoesNotAdvertise() {
-        let state = makeState()
-        let service = state.localPairingBridgeService
+        let (_, service) = makeState()
 
-        XCTAssertFalse(state.localBridgeEnabled)
         XCTAssertFalse(service.isEnabled)
         XCTAssertFalse(service.isAdvertising)
         XCTAssertFalse(service.isListening)
@@ -80,32 +78,32 @@ final class LocalPairingBridgeTests: XCTestCase {
 
     func testTransportStartsOnlyWhenEnabledAndStopsWhenDisabled() {
         let transport = SpyBridgeTransport()
-        let state = makeState(transport: transport)
+        let (state, service) = makeState(transport: transport)
 
         XCTAssertFalse(transport.isAdvertising)
         XCTAssertFalse(transport.isListening)
         XCTAssertEqual(transport.startCalls, 0)
 
-        state.localBridgeEnabled = true
+        service.setEnabled(true, appState: state)
 
-        XCTAssertTrue(state.localPairingBridgeService.isAdvertising)
-        XCTAssertTrue(state.localPairingBridgeService.isListening)
+        XCTAssertTrue(service.isAdvertising)
+        XCTAssertTrue(service.isListening)
         XCTAssertEqual(transport.startCalls, 1)
         XCTAssertEqual(transport.lastAdvertisement?.bonjourType, "_foil-bridge._tcp.local")
 
-        state.localBridgeEnabled = false
+        service.setEnabled(false, appState: state)
 
-        XCTAssertFalse(state.localPairingBridgeService.isAdvertising)
-        XCTAssertFalse(state.localPairingBridgeService.isListening)
+        XCTAssertFalse(service.isAdvertising)
+        XCTAssertFalse(service.isListening)
         XCTAssertEqual(transport.stopCalls, 1)
         XCTAssertNil(transport.lastAdvertisement)
     }
 
     func testPairingSessionUsesContractShapeWhenEnabled() throws {
-        let state = makeState()
-        state.localBridgeEnabled = true
+        let (state, service) = makeState()
+        service.setEnabled(true, appState: state)
 
-        let session = try state.localPairingBridgeService.beginPairing(
+        let session = try service.beginPairing(
             macPeerID: "mac-peer-public-id",
             host: "mac.local",
             port: 49_321,
@@ -120,15 +118,15 @@ final class LocalPairingBridgeTests: XCTestCase {
         XCTAssertEqual(session.host, "mac.local")
         XCTAssertEqual(session.port, 49_321)
         XCTAssertEqual(session.code, "123456")
-        XCTAssertEqual(state.localPairingBridgeService.pairingState, .pairing)
+        XCTAssertEqual(service.pairingState, .pairing)
     }
 
     func testCapabilitiesHandshakeUsesSelectedMacRouteAndNoCredentialOffer() throws {
-        let state = makeState()
-        state.localBridgeEnabled = true
+        let (state, service) = makeState()
+        service.setEnabled(true, appState: state)
         state.selectedTranscriptionProviderPresetID = .localWhisperCPP
 
-        let advertisement = try state.localPairingBridgeService.advertisement(
+        let advertisement = try service.advertisement(
             deviceName: "Test Mac",
             appState: state
         )
@@ -150,7 +148,7 @@ final class LocalPairingBridgeTests: XCTestCase {
         XCTAssertFalse(advertisement.txt.keys.contains("audioData"))
         XCTAssertFalse(advertisement.txt.keys.contains("credentialIdentifier"))
 
-        let response = try state.localPairingBridgeService.capabilities(
+        let response = try service.capabilities(
             for: LocalBridgeCapabilitiesRequest(iosAppVersion: "0.1.0", requestID: "request-1"),
             appState: state,
             appVersion: "1.13.4"
@@ -174,19 +172,19 @@ final class LocalPairingBridgeTests: XCTestCase {
 
     func testManagedModeOverridesPreservedProviderInCapabilitiesAdvertisementAndReceipts() throws {
         for preset in TranscriptionProviderPresetID.allCases {
-            let state = makeState()
-            state.localBridgeEnabled = true
+            let (state, service) = makeState()
+            service.setEnabled(true, appState: state)
             state.selectedTranscriptionProviderPresetID = preset
             state.managedLocalRequested = true
 
-            let advertisement = try state.localPairingBridgeService.advertisement(
+            let advertisement = try service.advertisement(
                 deviceName: "Test Mac",
                 appState: state
             )
             XCTAssertEqual(advertisement.txt["supportsLocalTranscription"], "true", "managed mode over \(preset)")
             XCTAssertEqual(advertisement.txt["supportsCloudTranscription"], "false", "managed mode over \(preset)")
 
-            let capabilities = try state.localPairingBridgeService.capabilities(
+            let capabilities = try service.capabilities(
                 for: LocalBridgeCapabilitiesRequest(iosAppVersion: "0.1.0", requestID: "managed-\(preset.rawValue)"),
                 appState: state,
                 appVersion: "1.13.4"
@@ -237,12 +235,12 @@ final class LocalPairingBridgeTests: XCTestCase {
     }
 
     func testCapabilityAndReceiptJSONUseContractKeysAndValues() throws {
-        let state = makeState()
-        state.localBridgeEnabled = true
+        let (state, service) = makeState()
+        service.setEnabled(true, appState: state)
         state.selectedTranscriptionProviderPresetID = .localWhisperCPP
         state.transcriptCleanupProviderID = .none
 
-        let capabilities = try state.localPairingBridgeService.capabilities(
+        let capabilities = try service.capabilities(
             for: LocalBridgeCapabilitiesRequest(iosAppVersion: "0.1.0", requestID: "json-request"),
             appState: state,
             appVersion: "1.13.4"
@@ -273,12 +271,12 @@ final class LocalPairingBridgeTests: XCTestCase {
     }
 
     func testUnavailableRequestedRouteFailsWithHonestReceipt() throws {
-        let state = makeState()
-        state.localBridgeEnabled = true
+        let (state, service) = makeState()
+        service.setEnabled(true, appState: state)
         state.selectedTranscriptionProviderPresetID = .localWhisperCPP
         state.transcriptCleanupProviderID = .groq
-        _ = try state.localPairingBridgeService.beginPairing(code: "123456")
-        _ = try state.localPairingBridgeService.approvePairing(
+        _ = try service.beginPairing(code: "123456")
+        _ = try service.approvePairing(
             iphonePeerID: "fixture-iphone-public-id",
             displayName: "Fixture iPhone"
         )
@@ -290,7 +288,7 @@ final class LocalPairingBridgeTests: XCTestCase {
             cleanupRouteID: .macDefault
         )
 
-        let response = try state.localPairingBridgeService.handleMockTranscription(
+        let response = try service.handleMockTranscription(
             request,
             appState: state,
             macDeviceName: "Test Mac",
@@ -317,13 +315,13 @@ final class LocalPairingBridgeTests: XCTestCase {
     }
 
     func testSelectedCloudRouteReceiptMarksAudioAndCleanupCloudUse() throws {
-        let state = makeState()
-        state.localBridgeEnabled = true
+        let (state, service) = makeState()
+        service.setEnabled(true, appState: state)
         state.selectedTranscriptionProviderPresetID = .groq
         state.apiKeyState = .ready
         state.transcriptCleanupProviderID = .groq
-        _ = try state.localPairingBridgeService.beginPairing(code: "123456")
-        _ = try state.localPairingBridgeService.approvePairing(
+        _ = try service.beginPairing(code: "123456")
+        _ = try service.approvePairing(
             iphonePeerID: "fixture-iphone-public-id",
             displayName: "Fixture iPhone"
         )
@@ -335,7 +333,7 @@ final class LocalPairingBridgeTests: XCTestCase {
             cleanupRouteID: .macDefault
         )
 
-        let response = try state.localPairingBridgeService.handleMockTranscription(
+        let response = try service.handleMockTranscription(
             request,
             appState: state,
             macDeviceName: "Test Mac",
@@ -354,12 +352,12 @@ final class LocalPairingBridgeTests: XCTestCase {
     }
 
     func testOpenAICleanupRouteReceiptMarksTranscriptTextAsCloudUse() throws {
-        let state = makeState()
-        state.localBridgeEnabled = true
+        let (state, service) = makeState()
+        service.setEnabled(true, appState: state)
         state.selectedTranscriptionProviderPresetID = .localWhisperCPP
         state.transcriptCleanupProviderID = .openAI
-        _ = try state.localPairingBridgeService.beginPairing(code: "123456")
-        _ = try state.localPairingBridgeService.approvePairing(
+        _ = try service.beginPairing(code: "123456")
+        _ = try service.approvePairing(
             iphonePeerID: "fixture-iphone-public-id",
             displayName: "Fixture iPhone"
         )
@@ -371,7 +369,7 @@ final class LocalPairingBridgeTests: XCTestCase {
             cleanupRouteID: .macDefault
         )
 
-        let response = try state.localPairingBridgeService.handleMockTranscription(
+        let response = try service.handleMockTranscription(
             request,
             appState: state,
             macDeviceName: "Test Mac",
@@ -388,13 +386,13 @@ final class LocalPairingBridgeTests: XCTestCase {
     }
 
     func testSelectedCloudRouteRequiresReadyApiKeyState() throws {
-        let state = makeState()
-        state.localBridgeEnabled = true
+        let (state, service) = makeState()
+        service.setEnabled(true, appState: state)
         state.selectedTranscriptionProviderPresetID = .groq
         state.apiKeyState = .needsAction("Add Groq API key")
         state.transcriptCleanupProviderID = .groq
-        _ = try state.localPairingBridgeService.beginPairing(code: "123456")
-        _ = try state.localPairingBridgeService.approvePairing(
+        _ = try service.beginPairing(code: "123456")
+        _ = try service.approvePairing(
             iphonePeerID: "fixture-iphone-public-id",
             displayName: "Fixture iPhone"
         )
@@ -406,7 +404,7 @@ final class LocalPairingBridgeTests: XCTestCase {
             cleanupRouteID: .macDefault
         )
 
-        let response = try state.localPairingBridgeService.handleMockTranscription(
+        let response = try service.handleMockTranscription(
             request,
             appState: state,
             macDeviceName: "Test Mac",
@@ -428,14 +426,14 @@ final class LocalPairingBridgeTests: XCTestCase {
     }
 
     func testSelectedCustomRouteReceiptKeepsCustomSeparateFromCloud() throws {
-        let state = makeState()
-        state.localBridgeEnabled = true
+        let (state, service) = makeState()
+        service.setEnabled(true, appState: state)
         state.selectedTranscriptionProviderPresetID = .customOpenAICompatible
         state.customTranscriptionBaseURL = "http://localhost:9000/v1"
         state.transcriptCleanupProviderID = .customOpenAICompatibleChat
         state.customTranscriptCleanupBaseURL = "http://localhost:11434/v1"
-        _ = try state.localPairingBridgeService.beginPairing(code: "123456")
-        _ = try state.localPairingBridgeService.approvePairing(
+        _ = try service.beginPairing(code: "123456")
+        _ = try service.approvePairing(
             iphonePeerID: "fixture-iphone-public-id",
             displayName: "Fixture iPhone"
         )
@@ -447,7 +445,7 @@ final class LocalPairingBridgeTests: XCTestCase {
             cleanupRouteID: .macDefault
         )
 
-        let response = try state.localPairingBridgeService.handleMockTranscription(
+        let response = try service.handleMockTranscription(
             request,
             appState: state,
             macDeviceName: "Test Mac",
@@ -466,8 +464,8 @@ final class LocalPairingBridgeTests: XCTestCase {
     }
 
     func testMockTranscriptionRequiresPairingAndDoesNotMutateDictationState() throws {
-        let state = makeState()
-        state.localBridgeEnabled = true
+        let (state, service) = makeState()
+        service.setEnabled(true, appState: state)
         state.selectedTranscriptionProviderPresetID = .localWhisperCPP
         state.transcriptCleanupProviderID = .none
         state.setStatus(.idle)
@@ -480,7 +478,7 @@ final class LocalPairingBridgeTests: XCTestCase {
             cleanupRouteID: .macDefault
         )
 
-        XCTAssertThrowsError(try state.localPairingBridgeService.handleMockTranscription(
+        XCTAssertThrowsError(try service.handleMockTranscription(
             request,
             appState: state,
             macDeviceName: "Test Mac",
@@ -489,8 +487,11 @@ final class LocalPairingBridgeTests: XCTestCase {
             XCTAssertEqual(error as? LocalPairingBridgeServiceError, .pairingRequired)
         }
 
-        _ = try state.localPairingBridgeService.beginPairing(code: "123456")
-        _ = try state.localPairingBridgeService.approvePairing(
+        XCTAssertNil(service.trustedPeer)
+        XCTAssertEqual(service.pairingState, .unpaired)
+
+        _ = try service.beginPairing(code: "123456")
+        _ = try service.approvePairing(
             iphonePeerID: "fixture-iphone-public-id",
             displayName: "Fixture iPhone",
             now: Date(timeIntervalSince1970: 0)
@@ -499,7 +500,7 @@ final class LocalPairingBridgeTests: XCTestCase {
         let beforeProvider = state.selectedTranscriptionProviderPresetID
         let beforeStatus = state.status
         let beforeAudioFormat = state.selectedAudioFormat
-        let response = try state.localPairingBridgeService.handleMockTranscription(
+        let response = try service.handleMockTranscription(
             request,
             appState: state,
             macDeviceName: "Test Mac",
@@ -519,26 +520,14 @@ final class LocalPairingBridgeTests: XCTestCase {
         XCTAssertEqual(state.selectedAudioFormat, beforeAudioFormat)
     }
 
-    func testRunFixtureRequestDoesNotAutoApprovePairing() {
-        let state = makeState()
-        state.localBridgeEnabled = true
-
-        state.runFixtureLocalBridgeTranscription()
-
-        XCTAssertNil(state.localPairingBridgeService.trustedPeer)
-        XCTAssertNil(state.localBridgeTrustedPeer)
-        XCTAssertEqual(state.localBridgePairingState, .unpaired)
-        XCTAssertEqual(state.localBridgeStatusMessage, "Pair iPhone and approve first")
-    }
-
     func testTrustedPeerPersistsAcrossFreshServiceAndRevokeBlocksRequests() throws {
         let store = SpyTrustedPeerStore()
-        let firstState = makeState(trustedPeerStore: store)
-        firstState.localBridgeEnabled = true
+        let (firstState, firstService) = makeState(trustedPeerStore: store)
+        firstService.setEnabled(true, appState: firstState)
         firstState.selectedTranscriptionProviderPresetID = .localWhisperCPP
 
-        _ = try firstState.localPairingBridgeService.beginPairing(code: "123456")
-        let peer = try firstState.localPairingBridgeService.approvePairing(
+        _ = try firstService.beginPairing(code: "123456")
+        let peer = try firstService.approvePairing(
             iphonePeerID: "fixture-iphone-public-id",
             displayName: "Fixture iPhone",
             now: Date(timeIntervalSince1970: 0)
@@ -547,12 +536,12 @@ final class LocalPairingBridgeTests: XCTestCase {
         XCTAssertEqual(store.savedPeer, peer)
         XCTAssertEqual(store.saveCalls, 1)
 
-        let secondState = makeState(trustedPeerStore: store)
-        secondState.localBridgeEnabled = true
+        let (secondState, secondService) = makeState(trustedPeerStore: store)
+        secondService.setEnabled(true, appState: secondState)
         secondState.selectedTranscriptionProviderPresetID = .localWhisperCPP
 
-        XCTAssertEqual(secondState.localPairingBridgeService.trustedPeer, peer)
-        XCTAssertEqual(secondState.localPairingBridgeService.pairingState, .paired)
+        XCTAssertEqual(secondService.trustedPeer, peer)
+        XCTAssertEqual(secondService.pairingState, .paired)
 
         let request = LocalBridgeTranscriptionStart(
             requestID: "persisted-peer-request",
@@ -561,7 +550,7 @@ final class LocalPairingBridgeTests: XCTestCase {
             cleanupRouteID: .macDefault
         )
 
-        let response = try secondState.localPairingBridgeService.handleMockTranscription(
+        let response = try secondService.handleMockTranscription(
             request,
             appState: secondState,
             macDeviceName: "Test Mac",
@@ -572,12 +561,12 @@ final class LocalPairingBridgeTests: XCTestCase {
         }
         XCTAssertEqual(complete.requestID, "persisted-peer-request")
 
-        secondState.localPairingBridgeService.revokePairing()
+        secondService.revokePairing()
 
         XCTAssertNil(store.savedPeer)
         XCTAssertEqual(store.deleteCalls, 1)
-        XCTAssertEqual(secondState.localPairingBridgeService.pairingState, .revoked)
-        XCTAssertThrowsError(try secondState.localPairingBridgeService.handleMockTranscription(
+        XCTAssertEqual(secondService.pairingState, .revoked)
+        XCTAssertThrowsError(try secondService.handleMockTranscription(
             request,
             appState: secondState,
             macDeviceName: "Test Mac",
@@ -588,12 +577,12 @@ final class LocalPairingBridgeTests: XCTestCase {
     }
 
     func testBridgeLogsRedactTranscriptAudioAndCredentials() throws {
-        let state = makeState()
-        state.localBridgeEnabled = true
+        let (state, service) = makeState()
+        service.setEnabled(true, appState: state)
         state.selectedTranscriptionProviderPresetID = .localWhisperCPP
         state.transcriptCleanupProviderID = .none
-        _ = try state.localPairingBridgeService.beginPairing(code: "123456")
-        _ = try state.localPairingBridgeService.approvePairing(
+        _ = try service.beginPairing(code: "123456")
+        _ = try service.approvePairing(
             iphonePeerID: "fixture-iphone-public-id",
             displayName: "Fixture iPhone"
         )
@@ -604,7 +593,7 @@ final class LocalPairingBridgeTests: XCTestCase {
             requestedRouteID: .macSelected,
             cleanupRouteID: .macDefault
         )
-        _ = try state.localPairingBridgeService.handleMockTranscription(
+        _ = try service.handleMockTranscription(
             request,
             appState: state,
             macDeviceName: "Test Mac"
@@ -622,7 +611,7 @@ final class LocalPairingBridgeTests: XCTestCase {
     }
 
     func testTransportStartStopDoesNotMutateDictationPreferences() {
-        let state = makeState()
+        let (state, service) = makeState()
         state.selectedTranscriptionProviderPresetID = .localWhisperCPP
         state.selectedAudioFormat = .wav
         state.hotkeyChoice = .custom
@@ -637,8 +626,8 @@ final class LocalPairingBridgeTests: XCTestCase {
         let beforeHotkeyModifiers = state.customHotkeyModifiers
         let beforeCleanupProvider = state.transcriptCleanupProviderID
 
-        state.localBridgeEnabled = true
-        state.localBridgeEnabled = false
+        service.setEnabled(true, appState: state)
+        service.setEnabled(false, appState: state)
 
         XCTAssertEqual(state.selectedTranscriptionProviderPresetID, beforeProvider)
         XCTAssertEqual(state.selectedAudioFormat, beforeAudioFormat)
@@ -660,9 +649,9 @@ final class LocalPairingBridgeTests: XCTestCase {
     private func makeState(
         transport: SpyBridgeTransport? = nil,
         trustedPeerStore: SpyTrustedPeerStore? = nil
-    ) -> AppState {
+    ) -> (AppState, LocalPairingBridgeService) {
         let bridgeTransport = transport ?? SpyBridgeTransport()
-        return AppState(localPairingBridgeService: LocalPairingBridgeService(
+        return (AppState(), LocalPairingBridgeService(
             transport: bridgeTransport,
             trustedPeerStore: trustedPeerStore ?? SpyTrustedPeerStore()
         ))

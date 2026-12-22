@@ -10,6 +10,7 @@ struct SettingsView: View {
         case agentAccess
         case recording
         case transcription
+        case iphone
         case cleanup
         case paste
         case privacy
@@ -22,6 +23,7 @@ struct SettingsView: View {
             case .general: "General"
             case .recording: "Recording"
             case .transcription: "Transcription"
+            case .iphone: "iPhone Dictation"
             case .cleanup: "Cleanup"
             case .paste: "Paste"
             case .privacy: "Storage"
@@ -36,6 +38,7 @@ struct SettingsView: View {
             case .general: "gearshape"
             case .recording: "mic"
             case .transcription: "waveform"
+            case .iphone: "iphone"
             case .cleanup: "wand.and.stars"
             case .paste: "text.cursor"
             case .privacy: "lock"
@@ -59,6 +62,7 @@ struct SettingsView: View {
             case .general: "settings.tab.general"
             case .recording: "settings.tab.recording"
             case .transcription: "settings.tab.transcription"
+            case .iphone: "settings.tab.iphone"
             case .cleanup: "settings.tab.cleanup"
             case .paste: "settings.tab.paste"
             case .privacy: "settings.tab.privacy"
@@ -78,12 +82,6 @@ struct SettingsView: View {
         static let queuedPasteShortcutConflict = "Delivery shortcut conflicts with the custom recording shortcut."
         static let backgroundPasteTitle = "Try background paste"
         static let backgroundPasteDescription = "Uses a lower-level paste route. Leave off unless normal paste fails."
-        static let localBridgeTitle = "Foil Local Bridge"
-        static let localBridgeDescription = "Pairs an iPhone with this Mac for local bridge fixtures. No production credentials are shared."
-        static let pairIPhoneTitle = "Pair iPhone"
-        static let approveFixtureIPhoneTitle = "Approve fixture iPhone"
-        static let runMockBridgeRequestTitle = "Run mock request"
-        static let revokeIPhoneTitle = "Revoke iPhone"
     }
 
     enum RecordingCopy {
@@ -284,6 +282,8 @@ struct SettingsView: View {
             recordingSettings
         case .transcription:
             transcriptionSettings
+        case .iphone:
+            WiFiDictationSettings(appState: appState, server: appState.wifiDictation)
         case .cleanup:
             cleanupSettings
         case .paste:
@@ -2468,89 +2468,6 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("Local Bridge") {
-                Toggle(ExperimentalCopy.localBridgeTitle, isOn: $appState.localBridgeEnabled)
-                    .accessibilityIdentifier("settings.localBridgeToggle")
-                Text(ExperimentalCopy.localBridgeDescription)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("settings.localBridgeDescription")
-
-                HStack {
-                    Button(ExperimentalCopy.pairIPhoneTitle) {
-                        appState.beginLocalBridgePairing()
-                    }
-                    .disabled(!appState.localBridgeEnabled)
-                    .accessibilityIdentifier("settings.localBridgePairIPhoneButton")
-
-                    Button(ExperimentalCopy.approveFixtureIPhoneTitle) {
-                        appState.approveFixtureLocalBridgePairing()
-                    }
-                    .disabled(!appState.localBridgeEnabled || appState.localBridgePairingSession == nil)
-                    .accessibilityIdentifier("settings.localBridgeApproveFixtureButton")
-
-                    Button(ExperimentalCopy.revokeIPhoneTitle, role: .destructive) {
-                        appState.revokeLocalBridgePairing()
-                    }
-                    .disabled(!appState.localBridgeEnabled || appState.localBridgeTrustedPeer == nil)
-                    .accessibilityIdentifier("settings.localBridgeRevokeButton")
-
-                    Button(ExperimentalCopy.runMockBridgeRequestTitle) {
-                        appState.runFixtureLocalBridgeTranscription()
-                    }
-                    .disabled(!appState.localBridgeEnabled)
-                    .accessibilityIdentifier("settings.localBridgeMockRequestButton")
-                }
-
-                LabeledContent("State", value: appState.localBridgePairingState.rawValue)
-                    .accessibilityIdentifier("settings.localBridgePairingState")
-                LabeledContent("Status", value: appState.localBridgeStatusMessage)
-                    .accessibilityIdentifier("settings.localBridgeStatus")
-
-                if let session = appState.localBridgePairingSession {
-                    LabeledContent("Code", value: session.code)
-                        .accessibilityIdentifier("settings.localBridgePairingCode")
-                    LabeledContent("Candidate", value: "Fixture iPhone")
-                        .accessibilityIdentifier("settings.localBridgePairingCandidate")
-                }
-
-                if let payload = appState.localBridgePairingPayloadText {
-                    HStack(alignment: .top, spacing: 12) {
-                        if let qrCode = Self.qrCodeImage(from: payload) {
-                            Image(nsImage: qrCode)
-                                .interpolation(.none)
-                                .resizable()
-                                .frame(width: 96, height: 96)
-                                .accessibilityIdentifier("settings.localBridgePairingQRCode")
-                        }
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Pairing payload")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Text(payload)
-                                .font(.system(.caption, design: .monospaced))
-                                .textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .accessibilityIdentifier("settings.localBridgePairingPayload")
-                }
-
-                if let trustedPeer = appState.localBridgeTrustedPeer {
-                    LabeledContent("Trusted iPhone", value: trustedPeer.displayName)
-                        .accessibilityIdentifier("settings.localBridgeTrustedPeer")
-                }
-
-                if let receipt = appState.localBridgeLastReceipt {
-                    LabeledContent("Route", value: receipt.routeID.rawValue)
-                        .accessibilityIdentifier("settings.localBridgeReceiptRoute")
-                    LabeledContent("Audio to cloud", value: receipt.audioReachedCloudProvider ? "yes" : "no")
-                        .accessibilityIdentifier("settings.localBridgeReceiptAudioCloud")
-                }
-            }
-
             #if DEBUG
             Section("Debug") {
                 Toggle("Mock transcription", isOn: $appState.mockTranscriptionEnabled)
@@ -2561,7 +2478,7 @@ struct SettingsView: View {
         .formStyle(.grouped)
     }
 
-    private static func qrCodeImage(from payload: String) -> NSImage? {
+    static func qrCodeImage(from payload: String) -> NSImage? {
         let filter = CIFilter.qrCodeGenerator()
         filter.setValue(Data(payload.utf8), forKey: "inputMessage")
         filter.setValue("M", forKey: "inputCorrectionLevel")

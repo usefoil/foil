@@ -132,6 +132,31 @@ enum KeychainHelper {
         deleteFromKeychain(account: cleanupAccount(for: providerID))
     }
 
+    // A locked or inaccessible trust list must never look like an empty one.
+    private static let wifiAccount = "wifi-dictation.devices.v2"
+
+    static func readWiFiDevices() throws -> Data? {
+        #if DEBUG
+        if let url = testStorageURL(account: wifiAccount) {
+            guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+            return try Data(contentsOf: url)
+        }
+        #endif
+        var query = baseQuery(account: wifiAccount)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        let (status, result) = copyMatching(query)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = result as? Data else {
+            throw KeychainError.unhandledStatus(status)
+        }
+        return data
+    }
+
+    static func saveWiFiDevices(_ data: Data) throws {
+        try saveDataToKeychain(data, account: wifiAccount)
+    }
+
     static func saveLocalBridgeTrustedPeer(_ peer: LocalBridgeTrustedPeer) throws {
         let data = try JSONEncoder().encode(peer)
         try saveDataToKeychain(data, account: localBridgeTrustedPeerAccount)
