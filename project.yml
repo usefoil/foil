@@ -37,6 +37,8 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSUIElement: true
+        NSBonjourServices: ["_foil-dict._tcp"]
+        NSLocalNetworkUsageDescription: "Foil receives encrypted dictation from your paired iPhone on Wi-Fi when you enable it."
         NSMicrophoneUsageDescription: "Foil needs microphone access to record audio for speech-to-text."
         NSAppleEventsUsageDescription: "Foil uses Apple Events only when you enable the setting to pause supported browser media in Chrome and Chromium while recording."
         SUFeedURL: "https://github.com/usefoil/foil/releases/latest/download/appcast.xml"
@@ -67,6 +69,8 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSUIElement: true
+        NSBonjourServices: ["_foil-dict._tcp"]
+        NSLocalNetworkUsageDescription: "Foil receives encrypted dictation from your paired iPhone on Wi-Fi when you enable it."
         NSMicrophoneUsageDescription: "Foil needs microphone access to record audio for speech-to-text."
         NSAppleEventsUsageDescription: "Foil uses Apple Events only when you enable the setting to pause supported browser media in Chrome and Chromium while recording."
         SUFeedURL: "https://github.com/usefoil/foil/releases/latest/download/appcast.xml"

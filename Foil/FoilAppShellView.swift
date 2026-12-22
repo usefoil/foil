@@ -76,7 +76,8 @@ struct FoilAppShellView: View {
         }
         .frame(minWidth: 860, minHeight: 560)
         .background(FoilTheme.windowBackground)
-        .environment(\.colorScheme, .light)
+        // Match the native title bar and controls to Foil's light surfaces.
+        .preferredColorScheme(.light)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("appShell.root")
         .onAppear(perform: applyPendingSelectionRequest)
@@ -137,7 +138,7 @@ struct FoilAppShellView: View {
             .background(FoilTheme.windowBackground)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("appShell.history")
-        case .agentAccess, .general, .recording, .transcription, .cleanup, .paste, .storage, .whatsNew, .experimental:
+        case .agentAccess, .general, .recording, .transcription, .iphone, .cleanup, .paste, .storage, .whatsNew, .experimental:
             SettingsView(
                 appState: appState,
                 history: history,
@@ -172,6 +173,8 @@ struct FoilAppShellView: View {
             .recording
         case .transcription:
             .transcription
+        case .iphone:
+            .iphone
         case .cleanup:
             .cleanup
         case .paste:

@@ -1960,6 +1960,15 @@ final class FoilUITests: XCTestCase {
         XCTAssertEqual(customModelField.value as? String, "tiny-test-model")
     }
 
+    func testWiFiDictationIsOffByDefaultWithoutLocalModel() {
+        relaunchWithArguments(["--ui-testing", "--reset-defaults", "--settings-tab-experimental"])
+        openSettingsPanel()
+        clickElement(app.buttons["appShell.nav.settings.iphone"])
+        let toggle = app.descendants(matching: .any)["settings.wifi.sharing"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["settings.wifi.invite"].exists)
+    }
+
     func testMockTogglePersistsAcrossLaunches() {
         relaunchWithArguments(["--ui-testing", "--reset-defaults", "--seed-history", "--settings-tab-experimental"])
         openSettingsPanel()

@@ -38,7 +38,13 @@ struct FoilApp: App {
                 onCopySetupReport: { [weak appDelegate] in appDelegate?.copySetupReportToClipboard() }
             )
         } label: {
-            appDelegate.menuBarLabel
+            HStack(spacing: 3) {
+                appDelegate.menuBarLabel
+                if appDelegate.appState.wifiDictation.isRunning {
+                    Image(systemName: "iphone.radiowaves.left.and.right")
+                        .accessibilityLabel("iPhone dictation sharing on")
+                }
+            }
         }
         .menuBarExtraStyle(.window)
 
@@ -679,6 +685,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 catch { self.appState.managedLocalRestoreError = error.localizedDescription }
             }
         }
+        if !isTesting, !isE2ESmoke {
+            if appState.effectiveTranscriptionMode == .managedLocal || appState.effectiveTranscriptionMode == .externalLocal {
+                appState.wifiDictation.restoreIfEnabled { [weak state = appState] in state?.wifiModel }
+            }
+            NSWorkspace.shared.notificationCenter.addObserver(
+                self, selector: #selector(recheckPhoneSharing), name: NSWorkspace.didWakeNotification, object: nil
+            )
+        }
         if shouldDisplayOnboarding {
             showOnboarding()
         }
@@ -1112,6 +1126,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             defer: false
         )
         window.title = AppBrand.name
+        window.appearance = NSAppearance(named: .aqua)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: appShellView)
         window.center()
@@ -1276,11 +1291,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc private func recheckPhoneSharing(_ notification: Notification) {
+        appState.wifiDictation.reconcile(afterWake: true)
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
         agentAccessController?.stop()
         agentAccessController = nil
         managedLocalStartupTask?.cancel()
         appState.cancelManagedLocalModelOperation()
+        appState.wifiDictation.stop()
         appState.managedLocalRuntime.stop()
         NotificationCenter.default.removeObserver(self)
         floatingStatusSyncTimer?.invalidate()

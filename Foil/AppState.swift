@@ -182,6 +182,7 @@ final class AppState {
     var localWhisperServerState: LocalWhisperServerState = .idle
     var activeLocalWhisperModelID: LocalWhisperSetupModelID?
     let managedLocalRuntime = ManagedLocalRuntime()
+    let wifiDictation: WiFiDictationServer
     private(set) var managedLocalModels: ManagedLocalModelCoordinator?
     @ObservationIgnored private var managedLocalInventoryTask: Task<Void, Never>?
     @ObservationIgnored private var managedLocalActivationGeneration = UUID()
@@ -328,6 +329,7 @@ final class AppState {
         managedLocalRequested = false
         managedLocalEnabled = false
         managedLocalModels?.deactivate()
+        if wifiDictation.sharingRequested { wifiDictation.disableSharing() }
         managedLocalRuntime.stop()
         resetProviderConnectionTest()
         refreshApiKeyState()
@@ -342,7 +344,12 @@ final class AppState {
     // These are stored properties so that @Observable can track mutations.
     // Each didSet syncs the value back to UserDefaults for persistence.
 
+    // Hosted XCTest shares the app's bundle ID. Keep test state, including
+    // static persistence helpers, out of the installed app's domain.
+    static var testPreferences: (domain: String, store: UserDefaults)?
+
     private static var defaults: UserDefaults {
+        if let testPreferences { return testPreferences.store }
         if let acceptance = AppDelegate.managedLocalAcceptanceConfiguration(),
            let defaults = UserDefaults(suiteName: acceptance.defaultsSuiteName) {
             return defaults
@@ -367,6 +374,7 @@ final class AppState {
     }
 
     private static var defaultsDomainName: String {
+        if let testPreferences { return testPreferences.domain }
         if let acceptance = AppDelegate.managedLocalAcceptanceConfiguration() {
             return acceptance.defaultsSuiteName
         }
@@ -383,11 +391,6 @@ final class AppState {
     private static let usageMetricsEnabledKey = "usageMetricsEnabled"
     private static let agentAccessEnabledKey = "agentAccessEnabled"
 
-    private static var localBridgeDeviceName: String {
-        Host.current().localizedName ?? "This Mac"
-    }
-
-    let localPairingBridgeService: LocalPairingBridgeService
     private let localCorrectionStore: LocalCorrectionStore
     @ObservationIgnored private var vocabularyCorrectionCoordinator: VocabularyCorrectionCoordinator?
     private let preferenceDefaults: UserDefaults
@@ -717,39 +720,6 @@ final class AppState {
 
     var otherAudioPolicyDiagnosticDescription: String {
         pauseBrowserMediaWhileRecording ? "pause supported browser media" : "unaffected"
-    }
-
-    var localBridgeEnabled: Bool = false {
-        didSet {
-            Self.defaults.set(localBridgeEnabled, forKey: "localBridgeEnabled")
-            localPairingBridgeService.setEnabled(
-                localBridgeEnabled,
-                appState: self,
-                deviceName: Self.localBridgeDeviceName
-            )
-            if !localBridgeEnabled {
-                localBridgePairingState = .unpaired
-                localBridgePairingSession = nil
-                localBridgeTrustedPeer = nil
-                localBridgeLastReceipt = nil
-                localBridgeStatusMessage = "Local bridge off"
-            } else {
-                syncLocalBridgePresentationAfterEnable()
-            }
-        }
-    }
-
-    var localBridgePairingState: LocalBridgePairingState = .unpaired
-    var localBridgePairingSession: LocalBridgePairingSession?
-    var localBridgeTrustedPeer: LocalBridgeTrustedPeer?
-    var localBridgeLastReceipt: RouteReceipt?
-    var localBridgeStatusMessage = "Local bridge off"
-    var localBridgePairingPayloadText: String? {
-        guard let localBridgePairingSession else { return nil }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? encoder.encode(localBridgePairingSession) else { return nil }
-        return String(data: data, encoding: .utf8)
     }
 
     #if DEBUG
@@ -2185,7 +2155,6 @@ final class AppState {
     }
 
     init(
-        localPairingBridgeService: LocalPairingBridgeService? = nil,
         managedModelRoot: URL? = nil,
         managedModelStore: ManagedLocalModelStore? = nil,
         localCorrectionStore: LocalCorrectionStore? = nil,
@@ -2194,9 +2163,9 @@ final class AppState {
         initialDefaultsOverride: UserDefaults? = nil
     ) {
         let resolvedDefaults = initialDefaultsOverride ?? Self.defaults
-        self.localPairingBridgeService = localPairingBridgeService ?? LocalPairingBridgeService()
         self.localCorrectionStore = localCorrectionStore ?? LocalCorrectionStore()
         self.vocabularyCorrectionCoordinator = nil
+        self.wifiDictation = WiFiDictationServer(preferences: resolvedDefaults)
         self.preferenceDefaults = resolvedDefaults
         self.agentAccessDefaults = agentAccessDefaults ?? resolvedDefaults
 
@@ -2227,7 +2196,6 @@ final class AppState {
                 "queuedPasteMode",
                 "experimentalSkyLightPasteEnabled",
                 "pauseBrowserMediaWhileRecording",
-                "localBridgeEnabled",
                 "mockTranscriptionEnabled",
                 "recordingMode",
                 "hotkeyChoice",
@@ -2282,7 +2250,6 @@ final class AppState {
             Self.usageMetricsEnabledKey: true,
             "experimentalSkyLightPasteEnabled": false,
             "pauseBrowserMediaWhileRecording": false,
-            "localBridgeEnabled": false,
             "mockTranscriptionEnabled": false,
             "recordingMode": "hold",
             "hotkeyChoice": "rightCommand",
@@ -2403,17 +2370,8 @@ final class AppState {
         queuedPasteMode = QueuedPasteMode(rawValue: defaults.string(forKey: "queuedPasteMode") ?? "") ?? .stepThrough
         experimentalSkyLightPasteEnabled = defaults.bool(forKey: "experimentalSkyLightPasteEnabled")
         pauseBrowserMediaWhileRecording = defaults.bool(forKey: "pauseBrowserMediaWhileRecording")
-        localBridgeEnabled = defaults.bool(forKey: "localBridgeEnabled")
-        self.localPairingBridgeService.setEnabled(
-            localBridgeEnabled,
-            appState: self,
-            deviceName: Self.localBridgeDeviceName
-        )
-        if localBridgeEnabled {
-            syncLocalBridgePresentationAfterEnable()
-        } else {
-            localBridgeStatusMessage = "Local bridge off"
-        }
+        // Retire the experimental demo without touching iPhone Dictation approvals.
+        defaults.removeObject(forKey: "localBridgeEnabled")
         #if DEBUG
         mockTranscriptionEnabled = defaults.bool(forKey: "mockTranscriptionEnabled")
         #endif
@@ -2816,6 +2774,7 @@ final class AppState {
     }
 
     private func handleTranscriptionProviderSelectionChanged() {
+        if selectedTranscriptionProviderPresetID != .localWhisperCPP, wifiDictation.sharingRequested { wifiDictation.disableSharing() }
         managedLocalInventoryTask?.cancel()
         managedLocalModels?.cancel()
         if managedLocalRequested || managedLocalEnabled {
@@ -3021,105 +2980,6 @@ final class AppState {
 
     func resetCleanupConnectionTest() {
         cleanupConnectionTestState = .idle
-    }
-
-    func beginLocalBridgePairing() {
-        guard localBridgeEnabled else {
-            localBridgeStatusMessage = "Turn on Local Bridge first"
-            return
-        }
-        do {
-            let session = try localPairingBridgeService.beginPairing()
-            localBridgePairingSession = session
-            localBridgePairingState = localPairingBridgeService.pairingState
-            localBridgeStatusMessage = "Pairing code \(session.code)"
-        } catch {
-            localBridgeStatusMessage = "Pairing unavailable"
-        }
-    }
-
-    func approveFixtureLocalBridgePairing() {
-        guard localBridgeEnabled else {
-            localBridgeStatusMessage = "Turn on Local Bridge first"
-            return
-        }
-        guard localPairingBridgeService.activePairingSession != nil else {
-            localBridgeStatusMessage = "Start Pair iPhone first"
-            return
-        }
-        do {
-            let peer = try localPairingBridgeService.approvePairing(
-                iphonePeerID: "fixture-iphone-public-id",
-                displayName: "Fixture iPhone"
-            )
-            localBridgeTrustedPeer = peer
-            localBridgePairingSession = nil
-            localBridgePairingState = localPairingBridgeService.pairingState
-            localBridgeStatusMessage = "Paired with \(peer.displayName)"
-        } catch {
-            localBridgeStatusMessage = "Pairing approval unavailable"
-        }
-    }
-
-    func revokeLocalBridgePairing() {
-        guard localBridgeEnabled else {
-            localBridgeStatusMessage = "Turn on Local Bridge first"
-            return
-        }
-        localPairingBridgeService.revokePairing()
-        localBridgePairingSession = nil
-        localBridgeTrustedPeer = nil
-        localBridgeLastReceipt = nil
-        localBridgePairingState = localPairingBridgeService.pairingState
-        localBridgeStatusMessage = "Pairing revoked"
-    }
-
-    func runFixtureLocalBridgeTranscription() {
-        guard localBridgeEnabled else {
-            localBridgeStatusMessage = "Turn on Local Bridge first"
-            return
-        }
-        do {
-            let request = LocalBridgeTranscriptionStart(
-                requestID: "fixture-transcription-request",
-                audio: LocalBridgeAudioDescriptor(
-                    format: selectedAudioFormat.rawValue,
-                    durationMilliseconds: 1_200,
-                    byteCount: 12_288
-                ),
-                requestedRouteID: .macSelected,
-                languageHint: selectedLanguage == .auto ? nil : selectedLanguage.rawValue,
-                cleanupRouteID: .macDefault
-            )
-            let response = try localPairingBridgeService.handleMockTranscription(
-                request,
-                appState: self,
-                macDeviceName: Host.current().localizedName ?? "This Mac"
-            )
-            switch response {
-            case .complete(let complete):
-                localBridgeLastReceipt = complete.routeReceipt
-                localBridgeStatusMessage = "Mock request complete via \(complete.routeReceipt.routeDisplayName)"
-            case .failed(let failure):
-                localBridgeLastReceipt = failure.routeReceipt
-                localBridgeStatusMessage = failure.error.displayMessage
-            }
-            localBridgePairingState = localPairingBridgeService.pairingState
-        } catch LocalPairingBridgeServiceError.pairingRequired {
-            localBridgeStatusMessage = "Pair iPhone and approve first"
-        } catch {
-            localBridgeStatusMessage = "Mock request unavailable"
-        }
-    }
-
-    private func syncLocalBridgePresentationAfterEnable() {
-        localBridgePairingState = localPairingBridgeService.pairingState
-        localBridgeTrustedPeer = localPairingBridgeService.trustedPeer
-        if let peer = localBridgeTrustedPeer {
-            localBridgeStatusMessage = "Paired with \(peer.displayName)"
-        } else {
-            localBridgeStatusMessage = "Ready to pair"
-        }
     }
 
     func testSelectedProviderConnection(

@@ -74,6 +74,7 @@
 		234F2F90D1E597EA307E8732 /* NotificationManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E861DAA1088C7A0321CD61 /* NotificationManagerTests.swift */; };
 		23F11BC0282109C593A41068 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F39AF7472BB8B732686C48F7 /* OnboardingView.swift */; };
 		244425410F823A0F1071AA4D /* LocalPairingBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67E00F29E00B34CE88A13685 /* LocalPairingBridgeTests.swift */; };
+		0B4656CAD1D6487799735840 /* WiFiDictationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C535124F3174A128CBDC2D0 /* WiFiDictationTests.swift */; };
 		277A2A9FB0208D3A1511DF21 /* TranscriptProcessingMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = E803837FB3EA2A22B2B8B39B /* TranscriptProcessingMode.swift */; };
 		2860B0ED627B5F6DC6428437 /* AudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBB41DD58AA1309C57DBB8BE /* AudioRecorder.swift */; };
 		286EC4F37A8EA41187107E14 /* HotkeyMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EB32DEAE315506B29398AC5 /* HotkeyMonitor.swift */; };
@@ -136,6 +137,13 @@
 		FB70B653AE5CD696D364DC5F /* VocabularyBatchModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E52F98B0D47AB7B02E528BE7 /* VocabularyBatchModels.swift */; };
 		7E58AA1B4E1BCCE0F254650B /* LaunchAtLoginManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8BFD5884EB4BB6D2FE2BEBA /* LaunchAtLoginManager.swift */; };
 		8042AD12D3CEF28C42DACC48 /* LocalPairingBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3358DC46136520D279B35604 /* LocalPairingBridge.swift */; };
+		0C2250989A304BC6B8EB088E /* WiFiDictationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42E8999524434FFC87269C49 /* WiFiDictationSettings.swift */; };
+		FC6F777F0ACA4A49A26FFE37 /* DeviceActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C230193A4AAD40298AB7A1DE /* DeviceActivityView.swift */; };
+		53FA4F2A95FA4288ACFADC14 /* DictationActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D88465361CC4F99A69F4066 /* DictationActivity.swift */; };
+		015C381F77674AB281BBC80C /* WiFiDictationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74336D9B4C2840CA8BB185DC /* WiFiDictationModel.swift */; };
+		938CF9840E374B5DA0B47940 /* WiFiDeviceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE9039B872094E5494269BED /* WiFiDeviceStore.swift */; };
+		5E6139E2F6E54C448D250C31 /* WiFiDictationWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE2CCC1DB72C4D9D8E388FB6 /* WiFiDictationWire.swift */; };
+		8956F7C0A38944AD8A9A63A6 /* WiFiDictationServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72B614B8EBDF4BC497E99EBC /* WiFiDictationServer.swift */; };
 		8102310D4676435269AF0019 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F39AF7472BB8B732686C48F7 /* OnboardingView.swift */; };
 		85CD14B9391194AB86E29FAC /* PasteTargetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD619E69CBE8965BA393DEDE /* PasteTargetTests.swift */; };
 		8602C7A34CB017AEDB553425 /* LanguageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D41C57122B5521CDF8141FB3 /* LanguageTests.swift */; };
@@ -192,6 +200,13 @@
 		CF2E4C2A28F585B2451203E0 /* ManagedLocalAudioConverterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 790D11A94AA9A58E6C010FDD /* ManagedLocalAudioConverterTests.swift */; };
 		CF7183AE19914F23132D4B7B /* FoilUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F2CF1AB395EEA93848C7E23 /* FoilUITests.swift */; };
 		CF862F44B2FD10E5D8399B4B /* LocalPairingBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3358DC46136520D279B35604 /* LocalPairingBridge.swift */; };
+		828C7300F2C64CADA95B8D1D /* WiFiDictationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42E8999524434FFC87269C49 /* WiFiDictationSettings.swift */; };
+		1088AF56411F409BB672E1CF /* DeviceActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C230193A4AAD40298AB7A1DE /* DeviceActivityView.swift */; };
+		83B87CCE9F124C949508AE59 /* DictationActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D88465361CC4F99A69F4066 /* DictationActivity.swift */; };
+		E1641EA90F44464BBBAD3861 /* WiFiDictationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74336D9B4C2840CA8BB185DC /* WiFiDictationModel.swift */; };
+		BA2861C3A25A4FC5B7EE730C /* WiFiDeviceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE9039B872094E5494269BED /* WiFiDeviceStore.swift */; };
+		969740C404F74B968415D582 /* WiFiDictationWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE2CCC1DB72C4D9D8E388FB6 /* WiFiDictationWire.swift */; };
+		C1A81CB99A03444B89626EE0 /* WiFiDictationServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72B614B8EBDF4BC497E99EBC /* WiFiDictationServer.swift */; };
 		D067B5E430A4CADCCB027370 /* SkyLightBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9F549666C526DB70503ABC3 /* SkyLightBridge.swift */; };
 		D258D3CAEB7B5F369532B3D2 /* FoilApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5CAE3A8BF36E49174BC28F2 /* FoilApp.swift */; };
 		D3430213DB2C6BB19CBFB9AE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D904A4D7FBC8A395289FD4D /* SettingsView.swift */; };
@@ -299,6 +314,13 @@
 		2C9A0B9D7199D81E3EDD2D94 /* PasteTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasteTarget.swift; sourceTree = "<group>"; };
 		32706FBFB5196632C65BF3FA /* ManagedLocalModelCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagedLocalModelCatalog.swift; sourceTree = "<group>"; };
 		3358DC46136520D279B35604 /* LocalPairingBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalPairingBridge.swift; sourceTree = "<group>"; };
+		42E8999524434FFC87269C49 /* WiFiDictationSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiDictationSettings.swift; sourceTree = "<group>"; };
+		C230193A4AAD40298AB7A1DE /* DeviceActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceActivityView.swift; sourceTree = "<group>"; };
+		7D88465361CC4F99A69F4066 /* DictationActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationActivity.swift; sourceTree = "<group>"; };
+		74336D9B4C2840CA8BB185DC /* WiFiDictationModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiDictationModel.swift; sourceTree = "<group>"; };
+		EE9039B872094E5494269BED /* WiFiDeviceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiDeviceStore.swift; sourceTree = "<group>"; };
+		EE2CCC1DB72C4D9D8E388FB6 /* WiFiDictationWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiDictationWire.swift; sourceTree = "<group>"; };
+		72B614B8EBDF4BC497E99EBC /* WiFiDictationServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiDictationServer.swift; sourceTree = "<group>"; };
 		34E5F55E3F64C622AF2116E9 /* ManagedWhisperThirdPartyNotices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ManagedWhisperThirdPartyNotices.txt; sourceTree = "<group>"; };
 		3E1BA82958302443A236410E /* Foil.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Foil.entitlements; sourceTree = "<group>"; };
 		4267F7DD9A28C8FA49C83831 /* ManagedLocalModelCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagedLocalModelCoordinator.swift; sourceTree = "<group>"; };
@@ -320,6 +342,7 @@
 		6736E27D4C42F6A259997CDB /* FoilHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoilHomeView.swift; sourceTree = "<group>"; };
 		67A9BCDEA9A32B88B82ECBFB /* AudioRecording.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRecording.swift; sourceTree = "<group>"; };
 		67E00F29E00B34CE88A13685 /* LocalPairingBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalPairingBridgeTests.swift; sourceTree = "<group>"; };
+		7C535124F3174A128CBDC2D0 /* WiFiDictationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiDictationTests.swift; sourceTree = "<group>"; };
 		684408303985662C6926D98F /* ManagedLocalRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagedLocalRuntime.swift; sourceTree = "<group>"; };
 		688F792F32D0F925AADAF98B /* FloatingStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingStatusView.swift; sourceTree = "<group>"; };
 		6A427A267FEC1552AF780F77 /* SingleInstanceGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleInstanceGuard.swift; sourceTree = "<group>"; };
@@ -446,6 +469,7 @@
 				C9EB85DD72735F47F99D4E9A /* LocalCorrectionEngineTests.swift */,
 				2972F167BE59A37EDC2BB080 /* LocalCorrectionStoreTests.swift */,
 				67E00F29E00B34CE88A13685 /* LocalPairingBridgeTests.swift */,
+				7C535124F3174A128CBDC2D0 /* WiFiDictationTests.swift */,
 				790D11A94AA9A58E6C010FDD /* ManagedLocalAudioConverterTests.swift */,
 				98C95AEE67751FC88224AB24 /* ManagedLocalModelAcceptanceTests.swift */,
 				9D975B03B5B805684489804C /* ManagedLocalModelCatalogTests.swift */,
@@ -565,6 +589,13 @@
 				ED49B2795363BF084681C2C8 /* LocalCorrectionEngine.swift */,
 				12949DFC7E1B12967ACA16A5 /* LocalCorrectionStore.swift */,
 				3358DC46136520D279B35604 /* LocalPairingBridge.swift */,
+				42E8999524434FFC87269C49 /* WiFiDictationSettings.swift */,
+				C230193A4AAD40298AB7A1DE /* DeviceActivityView.swift */,
+				7D88465361CC4F99A69F4066 /* DictationActivity.swift */,
+				74336D9B4C2840CA8BB185DC /* WiFiDictationModel.swift */,
+				EE9039B872094E5494269BED /* WiFiDeviceStore.swift */,
+				EE2CCC1DB72C4D9D8E388FB6 /* WiFiDictationWire.swift */,
+				72B614B8EBDF4BC497E99EBC /* WiFiDictationServer.swift */,
 				C8DBFEB4FFF275B674B18EC0 /* ManagedLocalAudioConverter.swift */,
 				32706FBFB5196632C65BF3FA /* ManagedLocalModelCatalog.swift */,
 				4267F7DD9A28C8FA49C83831 /* ManagedLocalModelCoordinator.swift */,
@@ -885,6 +916,13 @@
 				33D98D873676638D7D710DFC /* LocalCorrectionEngine.swift in Sources */,
 				BBDE38EDD203D46AE35E9B20 /* LocalCorrectionStore.swift in Sources */,
 				CF862F44B2FD10E5D8399B4B /* LocalPairingBridge.swift in Sources */,
+				828C7300F2C64CADA95B8D1D /* WiFiDictationSettings.swift in Sources */,
+				1088AF56411F409BB672E1CF /* DeviceActivityView.swift in Sources */,
+				83B87CCE9F124C949508AE59 /* DictationActivity.swift in Sources */,
+				E1641EA90F44464BBBAD3861 /* WiFiDictationModel.swift in Sources */,
+				BA2861C3A25A4FC5B7EE730C /* WiFiDeviceStore.swift in Sources */,
+				969740C404F74B968415D582 /* WiFiDictationWire.swift in Sources */,
+				C1A81CB99A03444B89626EE0 /* WiFiDictationServer.swift in Sources */,
 				A5C55713476F5B79E87ACCF0 /* ManagedLocalAudioConverter.swift in Sources */,
 				0860C4DA9D6415F0109E11DB /* ManagedLocalModelCatalog.swift in Sources */,
 				08E6CFD994E6BA404ACE3FB4 /* ManagedLocalModelCoordinator.swift in Sources */,
@@ -979,6 +1017,7 @@
 				B503C77FF5433B3DD2E55BBF /* LocalCorrectionEngineTests.swift in Sources */,
 				71824373EC9D627579C8DCF8 /* LocalCorrectionStoreTests.swift in Sources */,
 				244425410F823A0F1071AA4D /* LocalPairingBridgeTests.swift in Sources */,
+				0B4656CAD1D6487799735840 /* WiFiDictationTests.swift in Sources */,
 				CF2E4C2A28F585B2451203E0 /* ManagedLocalAudioConverterTests.swift in Sources */,
 				E839F1C01BD0697097FBD552 /* ManagedLocalModelAcceptanceTests.swift in Sources */,
 				4EE7C99FE1DF4A960BB80C70 /* ManagedLocalModelCatalogTests.swift in Sources */,
@@ -1052,6 +1091,13 @@
 				6FFD38A31F30795587172214 /* LocalCorrectionEngine.swift in Sources */,
 				62C40D4829139268A561B044 /* LocalCorrectionStore.swift in Sources */,
 				8042AD12D3CEF28C42DACC48 /* LocalPairingBridge.swift in Sources */,
+				0C2250989A304BC6B8EB088E /* WiFiDictationSettings.swift in Sources */,
+				FC6F777F0ACA4A49A26FFE37 /* DeviceActivityView.swift in Sources */,
+				53FA4F2A95FA4288ACFADC14 /* DictationActivity.swift in Sources */,
+				015C381F77674AB281BBC80C /* WiFiDictationModel.swift in Sources */,
+				938CF9840E374B5DA0B47940 /* WiFiDeviceStore.swift in Sources */,
+				5E6139E2F6E54C448D250C31 /* WiFiDictationWire.swift in Sources */,
+				8956F7C0A38944AD8A9A63A6 /* WiFiDictationServer.swift in Sources */,
 				1CD6A3D965481CFA885BDF31 /* ManagedLocalAudioConverter.swift in Sources */,
 				F6CEC4285A319E3148D1BBD9 /* ManagedLocalModelCatalog.swift in Sources */,
 				FDF7129EBCC6D6B898AECF41 /* ManagedLocalModelCoordinator.swift in Sources */,

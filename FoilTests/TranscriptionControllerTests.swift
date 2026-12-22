@@ -95,10 +95,11 @@ final class TranscriptionControllerTests: XCTestCase {
     private var controller: TranscriptionController!
     private var spy: TranscriptionDelegateSpy!
     private var keychainStorageDirectory: URL!
-    private let defaultsDomainName = Bundle.main.bundleIdentifier ?? "com.neonwatty.Foil"
+    private let defaultsDomainName = "Foil.TranscriptionTests." + UUID().uuidString
 
     override func setUpWithError() throws {
-        UserDefaults.standard.removePersistentDomain(forName: defaultsDomainName)
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: defaultsDomainName))
+        AppState.testPreferences = (defaultsDomainName, preferences)
         keychainStorageDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("FoilTranscriptionControllerTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: keychainStorageDirectory, withIntermediateDirectories: true)
@@ -128,7 +129,18 @@ final class TranscriptionControllerTests: XCTestCase {
         KeychainHelper.storageDirectoryOverride = nil
         keychainStorageDirectory = nil
         unsetenv("E2E_CLEANUP_RECEIPT_PATH")
-        UserDefaults.standard.removePersistentDomain(forName: defaultsDomainName)
+        AppState.testPreferences?.store.removePersistentDomain(forName: defaultsDomainName)
+        AppState.testPreferences = nil
+    }
+
+    func testDictationFailureUsesOnlyIsolatedMacActivity() async throws {
+        let preferences = try XCTUnwrap(AppState.testPreferences?.store)
+        let before = UserDefaults.standard.data(forKey: DictationActivity.key)
+        await controller.transcribe(audioURL: keychainStorageDirectory.appendingPathComponent("missing.wav"), format: .wav)
+        let entry = try XCTUnwrap(DictationActivity(preferences: preferences).entries.first)
+        XCTAssertNil(entry.phone)
+        XCTAssertEqual(entry.event, .failed)
+        XCTAssertEqual(UserDefaults.standard.data(forKey: DictationActivity.key), before)
     }
 
     // MARK: - errorMessage mapping

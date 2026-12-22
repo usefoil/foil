@@ -1,0 +1,127 @@
+import SwiftUI
+
+struct WiFiDictationSettings: View {
+    let appState: AppState
+    let server: WiFiDictationServer
+    @State private var revoking: WiFiDevice?
+
+    private func setSharing(_ enabled: Bool) {
+        if enabled { server.start { [weak state = appState] in state?.wifiModel } }
+        else { server.disableSharing() }
+    }
+
+    private var usesLocalWhisper: Bool {
+        appState.effectiveTranscriptionMode == .managedLocal || appState.effectiveTranscriptionMode == .externalLocal
+    }
+
+    private func setResume(_ enabled: Bool) {
+        server.setResumeOnLaunch(enabled) { [weak state = appState] in state?.wifiModel }
+    }
+
+    private var firstPhone: Bool { server.devices.isEmpty }
+
+    private func pair() {
+        if !server.sharingRequested { setSharing(true) }
+        server.invite()
+    }
+
+    var body: some View {
+        Form {
+            Section("iPhone Dictation") {
+                if firstPhone && server.inviteID == nil {
+                    Text("Use this Mac to transcribe speech from your iPhone over the same Wi-Fi.")
+                }
+                if !firstPhone || server.sharingRequested || appState.wifiModel == nil {
+                    Toggle("Allow iPhone connections", isOn: Binding(
+                        get: { server.sharingRequested }, set: setSharing
+                    ))
+                    .toggleStyle(.switch)
+                    .disabled(!server.sharingRequested && appState.wifiModel == nil)
+                    .accessibilityIdentifier("settings.wifi.sharing")
+                }
+                if server.resumeOnLaunch || !firstPhone {
+                    Toggle("Resume sharing when Foil opens", isOn: Binding(
+                        get: { server.resumeOnLaunch }, set: setResume
+                    ))
+                    .toggleStyle(.switch)
+                    .disabled(!server.resumeOnLaunch && (!server.canEnableResume || !usesLocalWhisper))
+                    .accessibilityIdentifier("settings.wifi.resume")
+                    if !server.sharingRequested {
+                        Text("Your iPhone is still paired. Turn on sharing to reconnect.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                if server.inviteID == nil && (server.sharingRequested || server.status != "Off") {
+                    LabeledContent("Status", value: server.status)
+                }
+                if let model = appState.wifiModel {
+                    LabeledContent("Local model", value: ManagedLocalPresentation.name(for: model.name))
+                    if server.inviteID == nil && server.devices.count < 8 &&
+                        (server.isRunning || (firstPhone && !server.sharingRequested)) {
+                        Button(firstPhone ? "Pair iPhone" : "Pair another iPhone", systemImage: "qrcode", action: pair)
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier(firstPhone && !server.sharingRequested
+                                ? "settings.wifi.startPairing" : "settings.wifi.invite")
+                    }
+                } else {
+                    Text("Open **Transcription** and start a local Whisper model.")
+                }
+            }
+
+            if server.inviteID != nil {
+                Section(server.pending == nil ? "Pair iPhone" : "Confirm pairing") {
+                    if let approval = server.pending {
+                        Text("Allow \(approval.request.name) to use this Mac for transcription?")
+                            .font(.headline)
+                        Text("Check that both codes match before you allow access.")
+                        Text(String(approval.request.number)).font(.title.monospacedDigit().bold())
+                        HStack {
+                            Button("Deny", role: .destructive) { server.decide(approval.id, allow: false) }
+                            Button("Allow connection") { server.decide(approval.id, allow: true) }
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("settings.wifi.allow")
+                        }
+                    } else if let invitation = server.invitation {
+                        Text("On your iPhone, open Foil and tap **Scan QR code**.")
+                        if let image = SettingsView.qrCodeImage(from: invitation.code) {
+                            Image(nsImage: image)
+                                .interpolation(.none).resizable().scaledToFit()
+                                .frame(width: 205, height: 205)
+                                .padding(20).background(.white, in: .rect(cornerRadius: 12))
+                                .accessibilityLabel("Private iPhone pairing QR code")
+                                .privacySensitive()
+                        }
+                        DisclosureGroup("Enter invitation manually") {
+                            Text(invitation.code).font(.body.monospaced()).textSelection(.enabled)
+                                .privacySensitive().fixedSize(horizontal: false, vertical: true)
+                        }
+                        HStack {
+                            if let expires = server.expires { Text("Expires in \(expires, style: .timer)") }
+                            Spacer()
+                            Button("Cancel") { server.cancelInvitation() }
+                        }
+                    } else {
+                        ProgressView("Preparing invitation…")
+                    }
+                }
+            }
+
+            DeviceActivityView(server: server) { revoking = $0 }
+        }
+        .formStyle(.grouped)
+        .onAppear { server.loadDevices() }
+        .alert("Revoke iPhone access?", isPresented: Binding(
+            get: { revoking != nil }, set: { if !$0 { revoking = nil } }
+        ), presenting: revoking) { device in
+            Button("Revoke", role: .destructive) { server.revoke(device.id) }
+            Button("Cancel", role: .cancel) {}
+        } message: { device in
+            let label = device.label(among: server.devices)
+            if server.devices.count == 1 {
+                Text("\(label) will need to pair again. Removing the last iPhone turns off automatic sharing.")
+            } else {
+                Text("\(label) will be disconnected and will need to pair again.")
+            }
+        }
+    }
+}

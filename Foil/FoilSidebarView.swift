@@ -8,6 +8,7 @@ enum FoilAppSection: String, Hashable, CaseIterable {
     case agentAccess
     case recording
     case transcription
+    case iphone
     case cleanup
     case paste
     case storage
@@ -23,6 +24,7 @@ enum FoilAppSection: String, Hashable, CaseIterable {
         case .general: "General"
         case .recording: "Recording"
         case .transcription: "Transcription"
+        case .iphone: "iPhone Dictation"
         case .cleanup: "Cleanup"
         case .paste: "Paste"
         case .storage: "Storage"
@@ -40,6 +42,7 @@ enum FoilAppSection: String, Hashable, CaseIterable {
         case .general: "gearshape"
         case .recording: "mic"
         case .transcription: "waveform"
+        case .iphone: "iphone"
         case .cleanup: "wand.and.stars"
         case .paste: "text.cursor"
         case .storage: "lock"
@@ -66,6 +69,7 @@ enum FoilAppSection: String, Hashable, CaseIterable {
         case .general: "appShell.nav.settings.general"
         case .recording: "appShell.nav.settings.recording"
         case .transcription: "appShell.nav.settings.transcription"
+        case .iphone: "appShell.nav.settings.iphone"
         case .cleanup: "appShell.nav.settings.cleanup"
         case .paste: "appShell.nav.settings.paste"
         case .storage: "appShell.nav.settings.storage"
@@ -75,7 +79,7 @@ enum FoilAppSection: String, Hashable, CaseIterable {
     }
 
     static let workspace: [FoilAppSection] = [.home, .insights, .history]
-    static let preferences: [FoilAppSection] = [.general, .agentAccess, .recording, .transcription, .cleanup, .paste, .storage, .whatsNew, .experimental]
+    static let preferences: [FoilAppSection] = [.general, .agentAccess, .recording, .transcription, .iphone, .cleanup, .paste, .storage, .whatsNew, .experimental]
 
     private static let pendingSelectionKey = "FoilAppShell.pendingSelection"
     static let selectionRequestedNotification = Notification.Name("FoilAppShell.selectionRequested")

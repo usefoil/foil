@@ -26,26 +26,6 @@ final class AppStateTests: XCTestCase {
         }
     }
 
-    private final class SpyBridgeTransport: LocalBridgeTransporting {
-        private(set) var isAdvertising = false
-        private(set) var isListening = false
-        private(set) var lastAdvertisement: LocalBridgeAdvertisement?
-        private(set) var startCalls = 0
-
-        func start(advertisement: LocalBridgeAdvertisement) throws {
-            startCalls += 1
-            lastAdvertisement = advertisement
-            isAdvertising = true
-            isListening = true
-        }
-
-        func stop() {
-            lastAdvertisement = nil
-            isAdvertising = false
-            isListening = false
-        }
-    }
-
     override func setUpWithError() throws {
         clearPersistedAppStateDefaults()
         testDirectory = FileManager.default.temporaryDirectory
@@ -1547,24 +1527,15 @@ final class AppStateTests: XCTestCase {
         XCTAssertTrue(state.experimentalSkyLightPasteEnabled)
     }
 
-    func testLocalBridgeDefaultsOffAndOnlyAdvertisesWhenEnabled() {
-        let transport = SpyBridgeTransport()
-        let state = AppState(localPairingBridgeService: LocalPairingBridgeService(transport: transport))
-
-        XCTAssertFalse(state.localBridgeEnabled)
-        XCTAssertFalse(state.localPairingBridgeService.isEnabled)
-        XCTAssertFalse(state.localPairingBridgeService.isAdvertising)
-        XCTAssertFalse(state.localPairingBridgeService.isListening)
-        XCTAssertEqual(transport.startCalls, 0)
-
-        state.localBridgeEnabled = true
-
-        XCTAssertTrue(state.localBridgeEnabled)
-        XCTAssertTrue(state.localPairingBridgeService.isEnabled)
-        XCTAssertTrue(state.localPairingBridgeService.isAdvertising)
-        XCTAssertTrue(state.localPairingBridgeService.isListening)
-        XCTAssertEqual(transport.startCalls, 1)
-        XCTAssertEqual(transport.lastAdvertisement?.bonjourType, "_foil-bridge._tcp.local")
+    func testRetiredDemoPreferenceDoesNotEnableWiFiSharing() throws {
+        let suite = "Foil.retired-bridge.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "localBridgeEnabled")
+        let state = AppState(initialDefaultsOverride: defaults)
+        XCTAssertNil(defaults.object(forKey: "localBridgeEnabled"))
+        XCTAssertFalse(state.wifiDictation.isRunning)
+        XCTAssertNil(state.wifiDictation.invitation)
     }
 
     func testRecordPasteUpdatesUserFeedback() {
