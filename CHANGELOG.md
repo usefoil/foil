@@ -1,3 +1,9 @@
+## [1.17.0](https://github.com/usefoil/foil/compare/v1.16.2...v1.17.0) (2026-12-22)
+
+- Dictate on your iPhone using the local Whisper model on your Mac. Pair over the same Wi-Fi network in iPhone Dictation. Requires the Foil iPhone beta.
+- Choose which iPhones can connect, rename them, and revoke access at any time. Sharing is off by default.
+
+
 ## [1.16.2](https://github.com/usefoil/foil/compare/v1.16.1...v1.16.2) (2026-12-14)
 
 - Start speaking sooner when you use your dictation shortcut. Foil shows when your microphone is opening and when recording starts, without waiting for a start sound.

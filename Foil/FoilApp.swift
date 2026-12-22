@@ -2102,15 +2102,11 @@ extension AppDelegate: TranscriptionControllerDelegate {
             NotificationManager.shared.postTranscriptionStarted()
         }
 
-        let useMockTranscription: Bool
         #if DEBUG
-        useMockTranscription = appState.mockTranscriptionEnabled
-        #else
-        useMockTranscription = false
-        #endif
-        if useMockTranscription {
+        if appState.mockTranscriptionEnabled {
             appState.feedbackMessage = "Mock transcription..."
         }
+        #endif
     }
 
     func transcriptionController(

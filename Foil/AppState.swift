@@ -726,6 +726,8 @@ final class AppState {
     var mockTranscriptionEnabled: Bool = false {
         didSet { Self.defaults.set(mockTranscriptionEnabled, forKey: "mockTranscriptionEnabled") }
     }
+    #else
+    var mockTranscriptionEnabled: Bool { false }
     #endif
 
     var recordingMode: HotkeyMonitor.RecordingMode = .hold {

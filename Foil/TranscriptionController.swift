@@ -181,12 +181,7 @@ final class TranscriptionController {
         delegate?.transcriptionController(self, didStartTranscribing: audioURL)
 
         let isPractice = appState.onboardingPracticeActive
-        let useMockTranscription: Bool
-        #if DEBUG
-        useMockTranscription = appState.mockTranscriptionEnabled && !isPractice
-        #else
-        useMockTranscription = false
-        #endif
+        let useMockTranscription = appState.mockTranscriptionEnabled && !isPractice
         DiagnosticLog.write("TranscriptionController: mock=\(useMockTranscription)")
 
         let provider = appState.selectedTranscriptionProvider

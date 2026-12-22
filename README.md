@@ -13,7 +13,8 @@ polished text for humans. Run local models or connect to a transcription API.
 
 Foil is open source. Hold a hotkey, speak, and release. Foil transcribes your
 audio, applies the right cleanup settings for the current app, and pastes the
-result where you were typing.
+result where you were typing. With the [iPhone beta](#iphone-dictation-beta),
+you can also dictate on your phone using the local Whisper model on your Mac.
 
 ## Features
 
@@ -101,9 +102,17 @@ Foil's copied bootstrap command into the task.
 See the [Agent Access guide](docs/agent-access.md) for the complete review, scope,
 privacy, and shutdown workflow.
 
-## Experimental iPhone dictation
+## iPhone dictation (beta)
 
-The companion iOS prototype can send a finished clip over encrypted local Wi-Fi to the active local Whisper model on this Mac. See [pairing, limits and test evidence](docs/iphone-wifi-dictation.md).
+Requires Foil for Mac 1.17.0 or later and access to the private iPhone beta.
+Start a local model, open **iPhone Dictation** on your Mac and scan the QR code
+in Foil on your iPhone. Compare the codes before approving. Both devices must
+stay on the same private Wi-Fi network with Foil running on your Mac.
+
+In apps that support custom keyboards, choose Foil Keyboard. Tap the mic to
+speak and tap again to finish. Your phone sends the clip to your Mac over an
+encrypted connection. Sharing is off by default and you can revoke access per
+phone. See the [setup guide](docs/iphone-wifi-dictation.md) for permissions and limits.
 
 ## Privacy
 
