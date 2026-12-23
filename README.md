@@ -7,7 +7,8 @@ polished text for humans. Run local models or connect to a transcription API.
 
 [Website](https://foil.neonwatty.com/) ·
 [Latest release](https://github.com/usefoil/foil/releases/latest) ·
-[Changelog](CHANGELOG.md)
+[Changelog](CHANGELOG.md) ·
+[Join the iPhone beta](https://testflight.apple.com/join/uraQHmqj)
 
 [![Foil](https://foil.neonwatty.com/assets/foil-social-card.png?v=20260914-ai-first)](https://foil.neonwatty.com/)
 
@@ -104,7 +105,15 @@ privacy, and shutdown workflow.
 
 ## iPhone dictation (beta)
 
-Requires Foil for Mac 1.17.0 or later and access to the private iPhone beta.
+**The good Whisper models are just too big for your iPhone.**
+
+So run them on your Mac and dictate seamlessly from your iPhone.
+
+**Private. Self-hosted. Free.**
+
+[Join the iPhone beta](https://testflight.apple.com/join/uraQHmqj) in TestFlight.
+Requires iOS 17 or later and Foil for Mac 1.17.0 or later.
+
 Start a local model, open **iPhone Dictation** on your Mac and scan the QR code
 in Foil on your iPhone. Compare the codes before approving. Both devices must
 stay on the same private Wi-Fi network with Foil running on your Mac.
