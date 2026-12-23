@@ -1,6 +1,8 @@
 # iPhone Dictation
 
-Use Foil’s active local Whisper model from a keyboard in another iPhone app. Use Foil for Mac 1.17.0 or later and the private Foil iPhone beta (build 46 or later) on the same private IPv4 Wi-Fi network as your Mac. The network must allow devices to reach each other.
+[Join the iPhone beta](https://testflight.apple.com/join/uraQHmqj) on your iPhone. Follow Apple’s instructions to install TestFlight and Foil Dictation.
+
+Use iOS 17 or later and [Foil for Mac](https://github.com/usefoil/foil/releases/latest) 1.17.0 or later on macOS 14 or later. Connect both devices to the same private IPv4 Wi-Fi network. The network must allow devices to reach each other.
 
 ## Approve a phone
 
