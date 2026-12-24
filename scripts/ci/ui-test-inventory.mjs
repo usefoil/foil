@@ -1,12 +1,51 @@
 import fs from "node:fs"
+import path from "node:path"
 
 const suite = "FoilUITests/FoilUITests"
 const shards = ["a", "b", "c"]
-const liveMicrophoneTest = "testLiveMicrophoneSmoke"
+const liveTests = {
+  "testLiveMicrophoneSmoke": {
+    "reason": "requires a real microphone",
+    "workflow": ".github/workflows/live-microphone-qa.yml"
+  },
+  "ManagedLocalSetupUITests/testLiveSettingsInstallSwitchAndRestore": {
+    "reason": "requires opt-in model downloads and installation",
+    "workflow": "docs/local-model-switching.md"
+  },
+  "ManagedLocalLiveAcceptanceUITests/testLiveManagedLocalAcceptanceRequiresExplicitDriver": {
+    "reason": "requires the production-permission GUI driver and its receipt",
+    "workflow": "scripts/test-managed-local-gui.sh"
+  }
+}
 const fixtureTest = "testE2ETranscription"
 
+// Preserve the original short keys for the default class. Other XCTest
+// classes must keep their class name even when method names coincide.
+function testKey(className, method) {
+  return className === "FoilUITests" ? method : `${className}/${method}`
+}
+
+export function testIdentifier(key) {
+  return key.includes("/") ? `FoilUITests/${key}` : `${suite}/${key}`
+}
+
 export function discoverTests(source) {
-  return [...source.matchAll(/^\s*func\s+(test[A-Za-z0-9_]+)\s*\(/gm)].map(match => match[1])
+  const tests = []
+  let className = "FoilUITests"
+  for (const line of source.split(/\r?\n/)) {
+    const type = line.match(/^\s*(?:(?:final|private|public|internal|@MainActor)\s+)*(?:class|extension)\s+(\w+)/)
+    if (type) className = type[1]
+    const method = line.match(/^\s*(?:@MainActor\s+)?func\s+(test\w+)\s*\(/)
+    if (method) tests.push(testKey(className, method[1]))
+  }
+  return tests
+}
+
+export function discoverSource(sourcePath) {
+  if (!fs.statSync(sourcePath).isDirectory()) return discoverTests(fs.readFileSync(sourcePath, "utf8"))
+  return fs.readdirSync(sourcePath, { recursive: true })
+    .filter(file => file.endsWith(".swift")).sort()
+    .flatMap(file => discoverTests(fs.readFileSync(path.join(sourcePath, file), "utf8")))
 }
 
 export function discoverEnumeratedTests(enumeration) {
@@ -15,8 +54,8 @@ export function discoverEnumeratedTests(enumeration) {
     if (Array.isArray(value)) return value.forEach(visit)
     if (!value || typeof value !== "object") return
     if (typeof value.identifier === "string") {
-      const match = value.identifier.match(/^FoilUITests\/FoilUITests\/(test[A-Za-z0-9_]+)\(\)$/)
-      if (match) tests.push(match[1])
+      const match = value.identifier.match(/^FoilUITests\/(\w+)\/(test[A-Za-z0-9_]+)\(\)$/)
+      if (match) tests.push(testKey(match[1], match[2]))
     }
     Object.values(value).forEach(visit)
   }
@@ -49,7 +88,12 @@ export function validateManifest(discovered, manifest) {
   for (const name of [...assigned, ...special, ...excluded]) {
     if (!discovered.includes(name)) errors.push(`stale assignment: ${name}`)
   }
+  const seen = new Set()
   for (const name of discovered) {
+    if (seen.has(name)) errors.push(`duplicate source test: ${name}`)
+    seen.add(name)
+    if (Object.hasOwn(liveTests, name) && !excluded.includes(name)) errors.push(`live test must be excluded: ${name}`)
+    if (name === fixtureTest && manifest.specialTests[name]?.shard !== "c") errors.push(`fixture must run separately on shard c: ${name}`)
     if (![...assigned, ...special, ...excluded].includes(name)) errors.push(`unassigned test: ${name}`)
   }
   return [...new Set(errors)].sort()
@@ -81,14 +125,9 @@ function createManifest(discovered) {
     specialTests: {
       [fixtureTest]: { shard: "c", command: "make test-fixture-transcription-e2e" }
     },
-    excluded: {
-      [liveMicrophoneTest]: {
-        reason: "requires a real microphone",
-        workflow: ".github/workflows/live-microphone-qa.yml"
-      }
-    }
+    excluded: Object.fromEntries(Object.entries(liveTests).filter(([name]) => discovered.includes(name)))
   }
-  const ordinary = discovered.filter(name => name !== liveMicrophoneTest && name !== fixtureTest)
+  const ordinary = discovered.filter(name => !Object.hasOwn(manifest.excluded, name) && name !== fixtureTest)
   ordinary.forEach((name, index) => manifest.shards[shards[index % shards.length]].push(name))
   return manifest
 }
@@ -114,7 +153,7 @@ function main() {
     const sourcePath = requireOption(options, "source")
     const manifestPath = requireOption(options, "manifest")
     if (fs.existsSync(manifestPath)) throw new Error(`refusing to overwrite existing manifest: ${manifestPath}`)
-    const manifest = createManifest(discoverTests(fs.readFileSync(sourcePath, "utf8")))
+    const manifest = createManifest(discoverSource(sourcePath))
     fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
     return
   }
@@ -122,7 +161,7 @@ function main() {
   if (command === "check" || command === "check-built") {
     const manifest = readManifest(requireOption(options, "manifest"))
     const discovered = command === "check"
-      ? discoverTests(fs.readFileSync(requireOption(options, "source"), "utf8"))
+      ? discoverSource(requireOption(options, "source"))
       : discoverEnumeratedTests(JSON.parse(fs.readFileSync(requireOption(options, "enumeration"), "utf8")))
     if (!audit(discovered, manifest)) process.exitCode = 1
     return
@@ -133,7 +172,7 @@ function main() {
     const shard = requireOption(options, "shard")
     if (!shards.includes(shard)) throw new Error(`unknown shard: ${shard}`)
     if (!Array.isArray(manifest.shards?.[shard])) throw new Error(`invalid shard assignments: ${shard}`)
-    manifest.shards[shard].forEach(name => console.log(`-only-testing:${suite}/${name}`))
+    manifest.shards[shard].forEach(name => console.log(`-only-testing:${testIdentifier(name)}`))
     return
   }
 

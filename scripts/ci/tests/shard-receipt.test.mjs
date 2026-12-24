@@ -161,3 +161,14 @@ for (const contents of [`${selector}\n${selector}/*\n`, ` ${selector}\n`]) test(
     assert.equal(receipt.retryAllowed, false)
   } finally { fs.rmSync(directory, { recursive: true, force: true }) }
 })
+
+test("an identical method in a different UI class cannot satisfy a selected test", () => {
+  const expectedSelectors = ["-only-testing:FoilUITests/ManagedLocalSetupUITests/testAlpha"]
+  const ordinary = report()
+  const wrong = classifyShard({ ...base, expectedSelectors, ordinary })
+  assert.equal(wrong.classification, "test_failed")
+  assert.deepEqual(wrong.missingTests, ["FoilUITests/ManagedLocalSetupUITests/testAlpha"])
+  assert.deepEqual(wrong.unexpectedTests, ["FoilUITests/FoilUITests/testAlpha"])
+  ordinary.tests.testNodes[0].children[0].nodeIdentifier = "ManagedLocalSetupUITests/testAlpha()"
+  assert.equal(classifyShard({ ...base, expectedSelectors, ordinary }).classification, "passed")
+})
