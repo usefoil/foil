@@ -73,6 +73,11 @@ jobs:
           python3 scripts/check-release-notes.py
           python3 -m unittest discover -s tests -p test_release_notes_check.py
 
+      - name: Check CI gate and UI inventory contracts
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test scripts/ci/tests/test-workflow-contract.mjs scripts/ci/tests/ui-test-inventory.test.mjs scripts/ci/tests/shard-receipt.test.mjs
+
       - name: Detect app-impacting changes
         id: detect
         run: bash .github/scripts/app-ci-required.sh
@@ -447,6 +452,8 @@ jobs:
           RESULT_BUNDLE_PATH: UITestResults-${{ matrix.shard }}.xcresult
           UI_TESTS: ${{ matrix.tests }}
         run: |
+          set -eo pipefail
+          read -r -a selectors <<< "$UI_TESTS"
           xcodebuild test \
             -scheme Foil \
             -configuration Debug \
@@ -454,9 +461,15 @@ jobs:
             -parallel-testing-enabled NO \
             -maximum-concurrent-test-device-destinations 1 \
             -enableCodeCoverage NO \
-            $UI_TESTS \
+            "${selectors[@]}" \
             -resultBundlePath "$RESULT_BUNDLE_PATH" \
-            | xcpretty --color && exit ${PIPESTATUS[0]}
+            | xcpretty --color
+
+      - name: Verify focused UI test identities
+        env:
+          UI_TESTS: ${{ matrix.tests }}
+          RESULT_BUNDLE_PATH: UITestResults-${{ matrix.shard }}.xcresult
+        run: node scripts/ci/verify-ui-test-result.mjs
 
       - name: UI test summary
         if: always()
@@ -519,6 +532,7 @@ jobs:
     steps:
       - name: Check required jobs
         env:
+          DETECT_RESULT: ${{ needs.detect-changes.result }}
           CORRECTION_CONTRACT_RESULT: ${{ needs.local-correction-contract.result }}
           AGENT_ACCESS_CONTRACT_RESULT: ${{ needs.agent-access-contract.result }}
           BUILD_RESULT: ${{ needs.build.result }}
@@ -528,6 +542,14 @@ jobs:
           UI_TEST_RESULT: ${{ needs.ui-tests.result }}
           CODE_CHANGED: ${{ needs.detect-changes.outputs.code }}
         run: |
+          if [ "$DETECT_RESULT" != "success" ]; then
+            echo "::error::Change detection did not pass ($DETECT_RESULT)"
+            exit 1
+          fi
+          if [ "$CODE_CHANGED" != "true" ] && [ "$CODE_CHANGED" != "false" ]; then
+            echo "::error::Change detection must return true or false"
+            exit 1
+          fi
           if [ "$CORRECTION_CONTRACT_RESULT" != "success" ]; then
             echo "Local correction contract did not pass: $CORRECTION_CONTRACT_RESULT"
             exit 1
@@ -538,13 +560,9 @@ jobs:
           fi
           echo "Build: $BUILD_RESULT, Tests: $TEST_RESULT, Agent Access installed: $AGENT_ACCESS_INSTALLED_RESULT, Audio UX: $AUDIO_UX_RESULT, UI Tests: $UI_TEST_RESULT, Code changed: $CODE_CHANGED"
           for result in "$BUILD_RESULT" "$TEST_RESULT" "$AGENT_ACCESS_INSTALLED_RESULT" "$AUDIO_UX_RESULT" "$UI_TEST_RESULT"; do
-            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
-              echo "A required job reported: $result"
-              exit 1
-            fi
-            if [ "$CODE_CHANGED" = "true" ] && [ "$result" = "skipped" ]; then
-              echo "A required job was skipped for a code or release-critical change"
-              exit 1
-            fi
+            if [ "$result" = "success" ]; then continue; fi
+            if [ "$CODE_CHANGED" = "false" ] && [ "$result" = "skipped" ]; then continue; fi
+            echo "::error::Unexpected required job result ($result)"
+            exit 1
           done
           echo "All required jobs passed, or were intentionally skipped for non-code changes"

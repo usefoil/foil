@@ -3,6 +3,7 @@ import fs from "node:fs"
 import { createRequire } from "node:module"
 import { spawnSync } from "node:child_process"
 import test from "node:test"
+import { testIdentifier } from "../ui-test-inventory.mjs"
 
 // js-yaml is already installed by the repository's locked commitlint dependencies.
 const { load } = createRequire(import.meta.url)("js-yaml")
@@ -380,5 +381,78 @@ test("aggregate runs the real receipt validator and cannot publish a passed summ
         assert.equal(JSON.parse(fs.readFileSync(`${directory}/gate-summary/gate-summary.json`, "utf8")).status, expected === 0 ? "passed" : "failed")
       }
     } finally { fs.rmSync(directory, { recursive: true, force: true }) }
+  }
+})
+
+test("required CI Gate accepts skips only after successful, explicit non-app detection", () => {
+  const { on, jobs } = ciWorkflow()
+  assert.ok(Object.hasOwn(on, "pull_request") && Object.hasOwn(on, "merge_group"))
+  const gate = jobs["ci-gate"]
+  assert.equal(gate.name, "CI Gate")
+  always(gate.if)
+  const check = gate.steps.find(value => value.name === "Check required jobs")
+  assert.equal(check.env.CODE_CHANGED, "${{ needs.detect-changes.outputs.code }}")
+  const required = ["detect-changes", "agent-access-contract", "local-correction-contract"]
+  const conditional = ["build", "unit-tests", "agent-access-installed", "audio-ux-snapshots", "ui-tests"]
+  assert.deepEqual([...gate.needs].sort(), [...required, ...conditional].sort())
+
+  // Resolve the actual YAML bindings and run the same shell as the hosted gate.
+  function verify(code, overrides, expected) {
+    const results = Object.fromEntries(gate.needs.map(job =>
+      [job, required.includes(job) || code === "true" ? "success" : "skipped"]))
+    Object.assign(results, overrides)
+    const env = { CODE_CHANGED: code }
+    for (const [job, result] of Object.entries(results)) {
+      const binding = Object.keys(check.env).find(key => check.env[key] === "${{ needs." + job + ".result }}")
+      assert.ok(binding, `missing result binding for ${job}`)
+      env[binding] = result
+    }
+    const run = spawnSync("bash", ["-e", "-c", check.run], { encoding: "utf8", env })
+    assert.equal(run.status, expected, JSON.stringify({ code, overrides, stdout: run.stdout, stderr: run.stderr }))
+  }
+  verify("true", {}, 0)
+  verify("false", {}, 0)
+  verify("", { "detect-changes": "failure" }, 1)
+  for (const code of ["", "TRUE", "unknown"]) verify(code, {}, 1)
+  for (const job of required) {
+    for (const result of ["failure", "cancelled", "skipped", ""]) verify("false", { [job]: result }, 1)
+  }
+  for (const job of conditional) {
+    verify("true", { [job]: "skipped" }, 1)
+    for (const result of ["failure", "cancelled", ""]) {
+      verify("true", { [job]: result }, 1)
+      verify("false", { [job]: result }, 1)
+    }
+  }
+})
+
+test("hosted UI smoke selects unique deterministic tests and verifies the same result bundle", () => {
+  const job = ciWorkflow().jobs["ui-tests"]
+  const run = job.steps.find(value => value.name === "Run focused UI smoke")
+  const verify = job.steps.find(value => value.run === "node scripts/ci/verify-ui-test-result.mjs")
+  assert.ok(job.steps.indexOf(verify) > job.steps.indexOf(run))
+  assert.equal(verify.if, undefined)
+  assert.equal(verify["continue-on-error"], undefined)
+  assert.equal(verify.env.UI_TESTS, "${{ matrix.tests }}")
+  assert.equal(verify.env.UI_TESTS, run.env.UI_TESTS)
+  assert.equal(verify.env.RESULT_BUNDLE_PATH, run.env.RESULT_BUNDLE_PATH)
+  const manifest = JSON.parse(fs.readFileSync("scripts/ci/ui-test-shards.json", "utf8"))
+  const ordinary = new Set(Object.values(manifest.shards).flat().map(testIdentifier))
+  const selected = new Set()
+  for (const shard of job.strategy.matrix.include) {
+    const selectors = shard.tests.trim().split(/\s+/)
+    const smoke = spawnSync("bash", ["-c", `
+      xcodebuild() { printf '%s\\n' "$@"; return 65; }
+      xcpretty() { cat; }
+      ${run.run}
+    `], { env: { UI_TESTS: shard.tests, RESULT_BUNDLE_PATH: "results.xcresult" }, encoding: "utf8" })
+    assert.equal(smoke.status, 65, "a formatter must not hide an xcodebuild failure")
+    assert.deepEqual(smoke.stdout.split("\n").filter(arg => arg.startsWith("-only-testing:")), selectors)
+    for (const selector of selectors) {
+      const id = selector.replace(/^-only-testing:/, "")
+      assert.ok(ordinary.has(id), selector)
+      assert.ok(!selected.has(id), selector)
+      selected.add(id)
+    }
   }
 })

@@ -33,7 +33,11 @@
       "testRecordingEndSoundShowsBuiltInDefault",
       "testHelpButtonTargetsCanonicalTroubleshootingURL",
       "testAgentAccessDefaultsOffCopiesCommandAndPersistsUntilDisabled",
-      "testLocalCorrectionCreatePreviewEditDisableAndRelaunch"
+      "testLocalCorrectionCreatePreviewEditDisableAndRelaunch",
+      "testAgentAccessConfigurationErrorCannotEnableAccessOrRetry",
+      "testPreferredTermsScopesSaveAndSurviveGlobalEditsAndRelaunch",
+      "ManagedLocalSetupUITests/testUnansweredLanguageDoesNotRecommendOrDownload",
+      "ManagedLocalSetupUITests/testSettingsUsesTheSameManagedIntentAndAccessibleControls"
     ],
     "b": [
       "testAppShellOpensHomeWithSidebar",
@@ -65,7 +69,12 @@
       "testMovedPreferencesLiveInSettingsPanes",
       "testRecordingIndicatorShowsMicrophoneStartupBeforeRecording",
       "testOnboardingNotShownForReturningUser",
-      "testAgentAccessStartupErrorFailsClosedInSettings"
+      "testAgentAccessStartupErrorFailsClosedInSettings",
+      "testAgentActionRequiresVisibleFoilApproval",
+      "testGlobalCorrectionExceptionPreviewUsesSelectedGroup",
+      "testWiFiDictationIsOffByDefaultWithoutLocalModel",
+      "ManagedLocalSetupUITests/testEnglishLanguageShowsPinnedMediumEnglishSizesWithoutStartingDownload",
+      "ManagedLocalSetupUITests/testMultilingualSettingsOnlyOffersMultilingualModels"
     ],
     "c": [
       "testUsageInsightsShowsPopulatedMetricsFromUsageEventStore",
@@ -97,7 +106,12 @@
       "testCustomHotkeyRecorderIsAccessibleButton",
       "testConfiguredHotkeyChoicesStartAndStopAfterSwitching",
       "testAgentVocabularyProposalRemainsReviewableAfterAccessIsDisabled",
-      "testAgentVocabularyProposalReviewedApplyCreatesCatalogEntriesWithoutEnablingSwitch"
+      "testAgentVocabularyProposalReviewedApplyCreatesCatalogEntriesWithoutEnablingSwitch",
+      "testAgentVocabularyApprovalsShowCorrectionsAndSettingsTogether",
+      "testMixedVocabularyBatchCanOmitAndApplyOnceThenSurviveRelaunch",
+      "ManagedLocalSetupUITests/testMultilingualIntentRecommendsBaseMultilingual",
+      "ManagedLocalSetupUITests/testSettingsModelChoiceUpdatesInstallActionWithoutDownloading",
+      "ManagedLocalSetupUITests/testDownloadingFixtureCancelsThroughProductionBindingAndExposesRetry"
     ]
   },
   "specialTests": {
@@ -110,6 +124,14 @@
     "testLiveMicrophoneSmoke": {
       "reason": "requires a real microphone",
       "workflow": ".github/workflows/live-microphone-qa.yml"
+    },
+    "ManagedLocalSetupUITests/testLiveSettingsInstallSwitchAndRestore": {
+      "reason": "requires opt-in model downloads and installation",
+      "workflow": "docs/local-model-switching.md"
+    },
+    "ManagedLocalLiveAcceptanceUITests/testLiveManagedLocalAcceptanceRequiresExplicitDriver": {
+      "reason": "requires the production-permission GUI driver and its receipt",
+      "workflow": "scripts/test-managed-local-gui.sh"
     }
   }
 }

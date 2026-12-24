@@ -10,7 +10,7 @@ function expectedIdentifiers(selectors) {
   if (!Array.isArray(selectors)) throw new Error("expected selectors must be an array")
   if (selectors.length === 0) throw new Error("expected selectors must not be empty")
   return selectors.map(selector => {
-    const match = typeof selector === "string" && selector.match(/^-only-testing:(FoilUITests\/FoilUITests\/test[A-Za-z0-9_]+)(?:\(\))?$/)
+    const match = typeof selector === "string" && selector.match(/^-only-testing:(FoilUITests\/[A-Za-z_][A-Za-z0-9_]*\/test[A-Za-z0-9_]+)(?:\(\))?$/)
     if (!match) throw new Error("expected selector must identify one exact Foil XCTest method")
     return match[1]
   }).sort()

@@ -152,7 +152,7 @@ attempt() {
   node "$repo_root/scripts/ci/ui-test-inventory.mjs" selectors --shard "$FOIL_CI_SHARD" \
     --manifest "$repo_root/scripts/ci/ui-test-shards.json" >"$selector_file"
   if ! node "$repo_root/scripts/ci/ui-test-inventory.mjs" check \
-    --source "$repo_root/FoilUITests/FoilUITests.swift" \
+    --source "$repo_root/FoilUITests" \
     --manifest "$repo_root/scripts/ci/ui-test-shards.json" >"$attempt_dir/inventory.log" 2>&1; then
     infrastructure_kind=source_inventory_failed; return
   fi

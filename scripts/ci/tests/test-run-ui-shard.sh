@@ -102,7 +102,7 @@ const scenarios = [
   ['missing-result','a','test_failed',1],['wrong-test','a','test_failed',1],
   ['malformed','a','infra_failed',1],['build-retry','a','passed',2],['automation-timeout-avoided','a','passed',1],['build-always-fails','a','infra_failed',2],
   ['short-budget','a','infra_failed',1],['drift','a','infra_failed',0],['wrong-sha','a','infra_failed',0],
-  ['source-inventory-drift','a','infra_failed',0],['multiple-xctestruns','a','infra_failed',1],
+  ['source-inventory-drift','a','infra_failed',0],['new-ui-file','a','infra_failed',0],['multiple-xctestruns','a','infra_failed',1],
   ['cleanup-failure','a','infra_failed',1],['signal','a','infra_failed',1],['malformed-preflight','a','infra_failed',0],
   ['signal-stubborn','a','infra_failed',1],['retry-expired','a','infra_failed',1],
   ['failed-malformed-tree','a','test_failed',1],['failed-missing-tree','a','test_failed',1],
@@ -117,6 +117,7 @@ try {
     const uiSource=path.join(root,'FoilUITests','FoilUITests.swift');fs.mkdirSync(path.dirname(uiSource),{recursive:true});
     const sourceTests=scenario==='source-inventory-drift'?['testAlpha','testBeta','testE2ETranscription','testLiveMicrophoneSmoke']:['testAlpha','testBeta','testGamma','testE2ETranscription','testLiveMicrophoneSmoke'];
     fs.writeFileSync(uiSource,sourceTests.map(name=>'func '+name+'() {}').join('\n'));
+    if(scenario==='new-ui-file')fs.writeFileSync(path.join(root,'FoilUITests','NewTests.swift'),'final class NewTests: XCTestCase {\n  func testNew() {}\n}');
     fs.writeFileSync(path.join(root,'fake.cjs'),fake);
     for(const name of ['git','xcodebuild','xcrun'])fs.writeFileSync(path.join(bin,name),'#!/usr/bin/env bash\nexec node "'+path.join(root,'fake.cjs')+'" '+name+' "$@"\n',{mode:0o755});
     fs.writeFileSync(path.join(ci,'runner-preflight.mjs'),`import {spawnSync} from 'node:child_process';process.exit(spawnSync('node',[${JSON.stringify(path.join(root,'fake.cjs'))},'preflight',...process.argv.slice(2)],{stdio:'inherit'}).status);`);
