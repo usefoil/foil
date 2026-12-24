@@ -1,3 +1,7 @@
+## [1.17.1](https://github.com/usefoil/foil/compare/v1.17.0...v1.17.1) (2026-12-24)
+
+- Foil on your Mac can now transcribe up to 10 minutes of iPhone dictation at a time. Longer recordings require the upcoming iPhone beta update.
+
 ## [1.17.0](https://github.com/usefoil/foil/compare/v1.16.2...v1.17.0) (2026-12-22)
 
 - Dictate on your iPhone using the local Whisper model on your Mac. Pair over the same Wi-Fi network in iPhone Dictation. Requires the Foil iPhone beta.
