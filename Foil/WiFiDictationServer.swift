@@ -501,8 +501,9 @@ final class WiFiDictationServer {
         do {
             try audio.write(to: url, options: .withoutOverwriting)
             let file = try AVAudioFile(forReading: url)
+            // Allow two seconds for recorder scheduling and AAC padding at the cutoff.
             guard file.length > 0, file.processingFormat.channelCount <= 2,
-                  Double(file.length) / file.processingFormat.sampleRate <= 92 else {
+                  Double(file.length) / file.processingFormat.sampleRate <= AudioRecorder.defaultMaxRecordingDuration + 2 else {
                 return WiFiReply(state: .unavailable)
             }
             let text = try await model.transcribe(url)

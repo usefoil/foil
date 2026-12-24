@@ -417,6 +417,41 @@ final class WiFiDictationTests: XCTestCase {
         XCTAssertEqual(server.activity.entries.map(\.phone), [a])
     }
 
+    func testTenMinuteClipAcceptedAndOverLimitRejected() async throws {
+        let server = WiFiDictationServer(store: MemoryDeviceStore(), loopback: true)
+        defer { server.stop() }
+        server.start { Self.fakeModel }
+        let (id, approval) = try await startPair(server, name: "Long clip")
+        server.decide(id, allow: true)
+        let phone = try await approval.value
+
+        func clip(seconds: Int) throws -> Data {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).m4a")
+            defer { try? FileManager.default.removeItem(at: url) }
+            let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1))
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 16000))
+            buffer.frameLength = buffer.frameCapacity
+            buffer.floatChannelData![0].update(repeating: 0, count: 16000)
+            do {
+                let file = try AVAudioFile(forWriting: url, settings: [
+                    AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 16000,
+                    AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 40000
+                ])
+                for _ in 0..<seconds { try file.write(from: buffer) }
+            }
+            let bytes = try Data(contentsOf: url)
+            XCTAssertLessThanOrEqual(bytes.count, WiFiPipe.maxAudio)
+            return bytes
+        }
+
+        let tagged = try WiFiActivityFrame.tag(clip(seconds: 600), request: UUID())
+        let accepted = try await WiFiPipe.request(tagged, pairing: phone, loopback: true)
+        XCTAssertEqual(accepted.text, "Test")
+        let refused = try await WiFiPipe.request(clip(seconds: 604), pairing: phone, loopback: true)
+        XCTAssertEqual(refused.state, .unavailable)
+        XCTAssertEqual(server.completed, 1)
+    }
+
     func testActivityPersistenceRotationAndLimits() throws {
         let suite = "Foil.Activity." + UUID().uuidString
         let preferences = try XCTUnwrap(UserDefaults(suiteName: suite))

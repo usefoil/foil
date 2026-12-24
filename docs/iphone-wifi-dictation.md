@@ -17,7 +17,9 @@ Use iOS 17 or later and [Foil for Mac](https://github.com/usefoil/foil/releases/
 
 Keep Foil open on the Mac. Select Foil Keyboard on the phone and tap the mic to start. Manual is the default on phones without a saved setting. Tap again to finish. To stop automatically after 2, 5 or 10 seconds of quiet, choose **Setup & tools → Stop after pause** on the phone.
 
-For the fallback, tap **Use app** and switch to Foil. When **Mic ready** appears, return to the text field. The iPhone mic stays active during the five-minute session. Foil discards audio between dictations. Tap the keyboard mic to start each clip and tap again to finish. Choose **Turn off mic** in Foil to end the session early.
+**Long recordings** require updates on both devices. Update the Mac first. Mac 1.17.0 and earlier reject clips longer than 92 seconds. With the updated builds, either keyboard mode shows a countdown for the last 30 seconds and submits the recording at ten minutes. Keep the original field focused until the text appears.
+
+For the fallback, tap **Use app** and switch to Foil. When **Mic ready** appears, return to the text field. You have five minutes to start a clip. An active dictation can continue past that window. Foil discards audio between dictations. Tap the keyboard mic to start each clip and tap again to finish. Choose **Turn off mic** in Foil to end the session early.
 
 Turning off **Allow iPhone connections** stops sharing and clears automatic resume. Pairings stay saved. Use **Revoke** to remove a device. **Resume sharing when Foil opens** is optional and requires an approved phone.
 
@@ -50,7 +52,7 @@ The setting resumes sharing when Foil itself starts. It does not launch Foil at 
 
 The two WiFiDictationWire.swift copies must stay identical. The invitation listener accepts one pending join request up to 512 bytes. Each approved phone receives a separate random 32-byte TLS pre-shared key and its own listening port. Invitation and device credentials are distinct. Listeners bind to the private Wi-Fi address and require TLS 1.2 with PSK AES-128-GCM SHA-256. There is no tunnel or remote route. Treat invitations and credentials as secrets.
 
-A connection carries one length-prefixed request and response. An empty request checks model health. A ready reply advertising activity version 1 enables the identify message and a request UUID prefix for audio. The authenticated listener determines the source independently of that UUID. Older peers continue to use raw audio frames. For transcription, the phone sends a completed AAC/M4A clip up to 4 MiB, with a 90-second recording limit. The response is JSON up to 256 KiB. The Mac allows eight connections and one phone transcription at a time. It removes its temporary clip after processing and skips cleanup providers, desktop history and paste.
+A connection carries one length-prefixed request and response. An empty request checks model health. A ready reply advertising activity version 1 enables the identify message and a request UUID prefix for audio. The authenticated listener determines the source independently of that UUID. Older peers continue to use raw audio frames. For transcription, the phone sends a completed AAC/M4A clip up to 4 MiB, with a ten-minute recording limit. The response is JSON up to 256 KiB. The Mac allows eight connections and one phone transcription at a time. It removes its temporary clip after processing and skips cleanup providers, desktop history and paste.
 
 ## Verification
 
