@@ -21,6 +21,29 @@ final class TranscriptionHistoryTests: XCTestCase {
         XCTAssertTrue(history.records.isEmpty)
     }
 
+    func testRecoveredRecordTracksRetryEvenWhenAnotherTranscriptIsNewer() throws {
+        history.addFailure(error: "Offline", audioFileURL: nil)
+        let olderID = try XCTUnwrap(history.records.first?.id)
+        history.addSuccess(text: "Newer transcript")
+        history.resolveRetry(id: olderID, text: "Recovered transcript")
+
+        XCTAssertEqual(history.lastRecoverableRecord?.id, olderID)
+        XCTAssertEqual(history.lastRecoverableText, "Recovered transcript")
+        history.delete(id: olderID)
+        XCTAssertEqual(history.lastRecoverableRecord?.text, "Newer transcript")
+    }
+
+    func testSessionOnlyResultDoesNotBorrowPreviewFromIdenticalSavedText() {
+        history.addSuccess(text: "Same text")
+        history.isPersistenceEnabled = false
+        history.addSuccess(text: "Same text")
+        history.isPersistenceEnabled = true
+
+        XCTAssertNil(history.lastRecoverableRecord)
+        XCTAssertEqual(history.lastRecoverableText, "Same text")
+        XCTAssertEqual(history.records.count, 1)
+    }
+
     func testAddSuccess() {
         history.addSuccess(text: "hello world")
         XCTAssertEqual(history.records.count, 1)

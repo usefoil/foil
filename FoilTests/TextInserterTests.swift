@@ -3,6 +3,16 @@ import XCTest
 @testable import Foil
 
 final class TextInserterTests: XCTestCase {
+    func testPasteReleasesOnlyTheModifiersItAdded() throws {
+        for flags: CGEventFlags in [[], .maskShift, .maskCommand] {
+            let events = try XCTUnwrap(TextInserter.pasteKeyEvents(restoring: flags))
+            XCTAssertEqual(events.down.flags, .maskCommand)
+            XCTAssertEqual(events.up.flags, flags)
+            XCTAssertEqual(events.down.getIntegerValueField(.keyboardEventKeycode), 0x09)
+            XCTAssertEqual(events.up.getIntegerValueField(.keyboardEventKeycode), 0x09)
+        }
+    }
+
     // MARK: - Helpers
 
     /// Creates a unique, isolated named pasteboard for the test.

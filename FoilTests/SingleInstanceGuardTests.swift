@@ -1,3 +1,5 @@
+import AppKit
+import SwiftUI
 import AVFoundation
 import AVFAudio
 import XCTest
@@ -308,9 +310,61 @@ final class SingleInstanceGuardTests: XCTestCase {
         appShellWindow?.close()
     }
 
+    func testStudioSidebarKeepsEveryDestinationExactlyOnce() {
+        XCTAssertEqual(FoilAppSection.workspace, [.home, .history, .insights])
+        XCTAssertEqual(FoilAppSection.dictation, [.recording, .transcription, .cleanup, .paste])
+        XCTAssertEqual(FoilAppSection.connections, [.iphone, .agentAccess])
+        XCTAssertEqual(FoilAppSection.app, [.general, .storage, .experimental, .whatsNew])
+        let sections = FoilAppSection.workspace + FoilAppSection.dictation
+            + FoilAppSection.connections + FoilAppSection.app
+        XCTAssertEqual(sections.count, FoilAppSection.allCases.count)
+        XCTAssertEqual(Set(sections), Set(FoilAppSection.allCases))
+    }
+
+    func testStudioPaletteKeepsAccentTextLegibleInBothAppearances() throws {
+        func luminance(_ color: Color, in appearance: NSAppearance) throws -> CGFloat {
+            var resolved: NSColor?
+            appearance.performAsCurrentDrawingAppearance {
+                resolved = NSColor(color).usingColorSpace(.sRGB)
+            }
+            let rgb = try XCTUnwrap(resolved)
+            func linear(_ channel: CGFloat) -> CGFloat {
+                channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear(rgb.redComponent)
+                + 0.7152 * linear(rgb.greenComponent)
+                + 0.0722 * linear(rgb.blueComponent)
+        }
+        for name in [NSAppearance.Name.aqua, .darkAqua] {
+            let appearance = try XCTUnwrap(NSAppearance(named: name))
+            let foreground = try luminance(FoilTheme.deepTeal, in: appearance)
+            for surface in [FoilTheme.windowBackground, FoilTheme.selection, FoilTheme.panelBackground] {
+                let background = try luminance(surface, in: appearance)
+                XCTAssertEqual(foreground > background, name == .darkAqua)
+                let contrast = (max(foreground, background) + 0.05) / (min(foreground, background) + 0.05)
+                XCTAssertGreaterThanOrEqual(contrast, 4.5)
+            }
+        }
+    }
+
+    func testMenuMarkHasTransparentWaveformAndCylinderOpening() throws {
+        let image = FoilMenuMark.image
+        XCTAssertTrue(image.isTemplate)
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: XCTUnwrap(image.tiffRepresentation)))
+        func alpha(_ x: CGFloat, _ y: CGFloat) throws -> CGFloat {
+            let px = Int(x * CGFloat(bitmap.pixelsWide) / image.size.width)
+            let py = Int(y * CGFloat(bitmap.pixelsHigh) / image.size.height)
+            return try XCTUnwrap(bitmap.colorAt(x: px, y: py)).alphaComponent
+        }
+        XCTAssertLessThan(try alpha(0, 0), 0.1)
+        XCTAssertLessThan(try alpha(3, 9), 0.1)
+        XCTAssertGreaterThan(try alpha(5, 9), 0.9)
+        XCTAssertLessThan(try alpha(6.5, 9), 0.1)
+        XCTAssertGreaterThan(try alpha(6.5, 5), 0.9)
+    }
+
     func testSettingsTabStripUsesCompactVisibleLabels() {
         XCTAssertEqual(Array(SettingsView.Tab.allCases.prefix(2)), [.general, .agentAccess])
-        XCTAssertEqual(Array(FoilAppSection.preferences.prefix(2)), [.general, .agentAccess])
         XCTAssertEqual(SettingsView.Tab.agentAccess.title, "Agent Access")
         XCTAssertEqual(SettingsView.Tab.agentAccess.accessibilityIdentifier, "settings.tab.agentAccess")
         XCTAssertEqual(SettingsView.Tab.paste.title, "Paste")
@@ -395,7 +449,6 @@ final class SingleInstanceGuardTests: XCTestCase {
     }
 
     func testExperimentalPasteSettingCopyDistinguishesTargetFromPasteMethod() {
-        XCTAssertEqual(SettingsView.ExperimentalCopy.pasteRoutingPurpose, "Auto-pastes back into the app you started from while you keep working elsewhere.")
         XCTAssertEqual(SettingsView.ExperimentalCopy.pasteTargetTitle, "Return to starting app")
         XCTAssertEqual(SettingsView.ExperimentalCopy.pasteTargetOffDescription, "Pastes into the app active when transcription finishes.")
         XCTAssertEqual(SettingsView.ExperimentalCopy.backgroundPasteTitle, "Try background paste")

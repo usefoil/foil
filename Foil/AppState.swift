@@ -1684,6 +1684,10 @@ final class AppState {
         return false
     }
 
+    var hasUnsetRecordingShortcut: Bool {
+        hotkeyChoice == .custom && customHotkeyLabel.isEmpty
+    }
+
     var canStartRecordingControl: Bool {
         status == .idle && isSetupReady && !isSetupCheckRunning
     }

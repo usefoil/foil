@@ -5,9 +5,34 @@ import CryptoKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+// Only the status-item panel should close on Paste Again. NSApp.keyWindow
+// can be a different Foil window when the panel is nonactivating.
+private struct StudioWindowAnchor: NSViewRepresentable {
+    let view: NSView
+
+    func makeNSView(context: Context) -> NSView { view }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    static func dismissMenu() {
+        // Closing the underlying window directly leaves MenuBarExtra thinking
+        // it's still presented. Toggle Foil's own status item instead.
+        func statusButton(in view: NSView) -> NSStatusBarButton? {
+            if let button = view as? NSStatusBarButton { return button }
+            for subview in view.subviews {
+                if let button = statusButton(in: subview) { return button }
+            }
+            return nil
+        }
+        let buttons = NSApp.windows.compactMap { $0.contentView.flatMap(statusButton) }
+        guard buttons.count == 1 else { return }
+        buttons[0].performClick(nil)
+    }
+}
+
 @main
 struct FoilApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @State private var studioAnchor = NSView()
     @Environment(\.openWindow) private var openWindow
 
     private var isUITesting: Bool {
@@ -22,7 +47,9 @@ struct FoilApp: App {
                 history: appDelegate.history,
                 onRetry: { [weak appDelegate] in appDelegate?.retryLast() },
                 onRetryRecord: { [weak appDelegate] record in appDelegate?.retryRecord(record) },
-                onPasteLast: { [weak appDelegate] in appDelegate?.pasteLastSuccess() },
+                onPasteLast: { [weak appDelegate] in
+                    appDelegate?.pasteLastFromStudio(window: studioAnchor.window)
+                },
                 onPasteText: { [weak appDelegate] text in appDelegate?.paste(text: text) },
                 onStartRecording: { [weak appDelegate] in appDelegate?.startRecordingFromControl() },
                 onStopRecording: { [weak appDelegate] in appDelegate?.stopRecordingFromControl() },
@@ -37,8 +64,11 @@ struct FoilApp: App {
                 onRetryRecordingInput: { [weak appDelegate] in appDelegate?.retryRecordingInput() },
                 onCopySetupReport: { [weak appDelegate] in appDelegate?.copySetupReportToClipboard() }
             )
+            .background(StudioWindowAnchor(view: studioAnchor))
         } label: {
             HStack(spacing: 3) {
+                Image(nsImage: FoilMenuMark.image)
+                    .accessibilityLabel(AppBrand.name)
                 appDelegate.menuBarLabel
                 if appDelegate.appState.wifiDictation.isRunning {
                     Image(systemName: "iphone.radiowaves.left.and.right")
@@ -481,11 +511,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 LiveAudioLevelBars(
                     levels: appState.audioLevelHistory,
                     phase: .recording,
-                    barCount: 6,
+                    barCount: 5,
                     height: 16,
                     tint: .red
                 )
-                .frame(width: 42, height: 16)
                 Text(appState.formattedRecordingDuration)
                     .monospacedDigit()
             }
@@ -511,7 +540,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(.orange)
             case nil:
-                Image(systemName: appState.menuBarIcon)
+                if appState.needsSetupAttention {
+                    Image(systemName: appState.menuBarIcon)
+                        .accessibilityLabel(appState.statusText)
+                }
             }
         }
     }
@@ -1126,7 +1158,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             defer: false
         )
         window.title = AppBrand.name
-        window.appearance = NSAppearance(named: .aqua)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: appShellView)
         window.center()
@@ -1419,6 +1450,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func pasteLastSuccess() {
         guard let text = history.lastRecoverableText else { return }
         paste(text: text)
+    }
+
+    func pasteLastFromStudio(window: NSWindow?) {
+        guard let text = history.lastRecoverableText else { return }
+        let handoff = StudioPasteHandoff(window: window, dismissMenu: StudioWindowAnchor.dismissMenu)
+        Task { @MainActor in
+            switch await handoff.prepare(text: text) {
+            case .paste:
+                await pasteController.pasteDirectly(text: text)
+            case .copied:
+                recordPaste(.clipboardFallback)
+            case .cancelled:
+                appState.showError("Paste cancelled. Your transcript is still available in Studio.")
+            }
+        }
     }
 
     func paste(text: String) {

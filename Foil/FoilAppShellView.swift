@@ -76,8 +76,6 @@ struct FoilAppShellView: View {
         }
         .frame(minWidth: 860, minHeight: 560)
         .background(FoilTheme.windowBackground)
-        // Match the native title bar and controls to Foil's light surfaces.
-        .preferredColorScheme(.light)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("appShell.root")
         .onAppear(perform: applyPendingSelectionRequest)
@@ -153,7 +151,8 @@ struct FoilAppShellView: View {
                 usesFixedFrame: false
             )
             .id(selection)
-            .padding(20)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(FoilTheme.windowBackground)
             .accessibilityElement(children: .contain)

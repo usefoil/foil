@@ -132,14 +132,20 @@ struct TextInserter {
         return true
     }
 
-    private func simulatePaste() {
+    static func pasteKeyEvents(restoring modifiers: CGEventFlags) -> (down: CGEvent, up: CGEvent)? {
         let source = CGEventSource(stateID: .hidSystemState)
         // 0x09 is the virtual key code for "V"
-        let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: true)
-        let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: false)
-        keyDown?.flags = .maskCommand
-        keyUp?.flags = .maskCommand
-        keyDown?.post(tap: .cghidEventTap)
-        keyUp?.post(tap: .cghidEventTap)
+        guard let down = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: false) else { return nil }
+        down.flags = .maskCommand
+        // Leaving Command on key-up can turn the next menu bar click into a Command-click.
+        up.flags = modifiers
+        return (down, up)
+    }
+
+    private func simulatePaste() {
+        guard let events = Self.pasteKeyEvents(restoring: CGEventSource.flagsState(.combinedSessionState)) else { return }
+        events.down.post(tap: .cghidEventTap)
+        events.up.post(tap: .cghidEventTap)
     }
 }

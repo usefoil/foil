@@ -1,5 +1,81 @@
+import AppKit
 import XCTest
 @testable import Foil
+
+@MainActor
+final class StudioPasteHandoffTests: XCTestCase {
+    private final class TestPanel: NSPanel {
+        var closed = false
+        override var isVisible: Bool { !closed }
+        func dismissMenu() { closed = true }
+    }
+
+    private func editor(pid: pid_t = getpid() + 1, window: CGWindowID? = 12) -> PasteTarget {
+        PasteTarget(windowElement: nil, windowID: window, pid: pid, appName: "Editor")
+    }
+
+    func testClosesStudioBeforeRecheckingDestinationAndLeavesClipboardForDirectPaste() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("marker", forType: .string)
+        let panel = TestPanel()
+        var closedAtCapture: [Bool] = []
+        let handoff = StudioPasteHandoff(window: panel, dismissMenu: panel.dismissMenu, currentTarget: {
+            closedAtCapture.append(panel.closed)
+            return self.editor()
+        }, pasteboard: board)
+        XCTAssertTrue(panel.closed)
+        let action = await handoff.prepare(text: "transcript")
+        XCTAssertEqual(action, .paste)
+        XCTAssertEqual(closedAtCapture, [false, true])
+        XCTAssertEqual(board.string(forType: .string), "marker")
+    }
+
+    func testChangedWindowAppOrMissingTargetCopiesInsteadOfPostingPaste() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        for changed in [editor(window: 13), editor(pid: getpid() + 2), editor(window: nil), nil] {
+            board.clearContents()
+            var current: PasteTarget? = editor()
+            let panel = TestPanel()
+            let handoff = StudioPasteHandoff(
+                window: panel, dismissMenu: panel.dismissMenu, currentTarget: { current }, pasteboard: board
+            )
+            current = changed
+            let action = await handoff.prepare(text: "transcript")
+            XCTAssertEqual(action, .copied)
+            XCTAssertEqual(board.string(forType: .string), "transcript")
+        }
+    }
+
+    func testReopenedMenuAndFoilItselfCannotReceivePaste() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let panel = TestPanel()
+        let handoff = StudioPasteHandoff(
+            window: panel, dismissMenu: panel.dismissMenu, currentTarget: { self.editor() }, pasteboard: board
+        )
+        panel.closed = false
+        let action = await handoff.prepare(text: "transcript")
+        XCTAssertEqual(action, .copied)
+        let foil = editor(pid: getpid())
+        XCTAssertFalse(foil.matchesFrontmostWindow(foil))
+    }
+
+    func testNewCopyDuringDismissalSurvives() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let panel = TestPanel()
+        let handoff = StudioPasteHandoff(
+            window: panel, dismissMenu: panel.dismissMenu, currentTarget: { self.editor() }, pasteboard: board
+        )
+        board.clearContents()
+        board.setString("new copy", forType: .string)
+        let action = await handoff.prepare(text: "transcript")
+        XCTAssertEqual(action, .cancelled)
+        XCTAssertEqual(board.string(forType: .string), "new copy")
+    }
+}
 
 // MARK: - Delegate spy
 

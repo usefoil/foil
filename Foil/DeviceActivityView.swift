@@ -42,7 +42,6 @@ struct DeviceActivityView: View {
             }
             .sheet(item: $editing) {
                 RenamePhone(server: server, device: $0)
-                    .preferredColorScheme(.light)
             }
             .task(id: server.activity.entries.first(where: { $0.event == .identified })?.id) {
                 highlighted = nil

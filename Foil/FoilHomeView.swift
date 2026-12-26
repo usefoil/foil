@@ -13,7 +13,7 @@ struct FoilHomeView: View {
 
     private var session: AppState.SessionPresentation {
         appState.sessionPresentation(
-            hotkeyLabel: hotkeyLabel,
+            hotkeyLabel: appState.hotkeyDisplayName,
             hasRetryableFailure: history.retryableRecord != nil,
             hasLastSuccess: history.lastRecoverableText != nil
         )
@@ -291,15 +291,6 @@ struct FoilHomeView: View {
             onCancelTranscription?()
         } else {
             onStartRecording?()
-        }
-    }
-
-    private var hotkeyLabel: String {
-        switch appState.hotkeyChoice {
-        case .rightCommand: "Right Command"
-        case .rightOption: "Right Option"
-        case .globeFn: "Globe/Fn"
-        case .custom: appState.customHotkeyLabel.isEmpty ? "Custom" : appState.customHotkeyLabel
         }
     }
 }

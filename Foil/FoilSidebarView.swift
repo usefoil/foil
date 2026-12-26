@@ -78,8 +78,10 @@ enum FoilAppSection: String, Hashable, CaseIterable {
         }
     }
 
-    static let workspace: [FoilAppSection] = [.home, .insights, .history]
-    static let preferences: [FoilAppSection] = [.general, .agentAccess, .recording, .transcription, .iphone, .cleanup, .paste, .storage, .whatsNew, .experimental]
+    static let workspace: [FoilAppSection] = [.home, .history, .insights]
+    static let dictation: [FoilAppSection] = [.recording, .transcription, .cleanup, .paste]
+    static let connections: [FoilAppSection] = [.iphone, .agentAccess]
+    static let app: [FoilAppSection] = [.general, .storage, .experimental, .whatsNew]
 
     private static let pendingSelectionKey = "FoilAppShell.pendingSelection"
     static let selectionRequestedNotification = Notification.Name("FoilAppShell.selectionRequested")
@@ -148,16 +150,23 @@ struct FoilSidebarView: View {
     var appState: AppState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            brandHeader
-            sidebarGroup(title: "Workspace", sections: FoilAppSection.workspace)
-            sidebarGroup(title: "Preferences", sections: FoilAppSection.preferences)
-            Spacer(minLength: 0)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    brandHeader
+                    sidebarGroup(sections: FoilAppSection.workspace)
+                    sidebarGroup(title: "Dictation", sections: FoilAppSection.dictation)
+                    sidebarGroup(title: "Connections", sections: FoilAppSection.connections)
+                    sidebarGroup(title: "App", sections: FoilAppSection.app)
+                }
+                .padding(12)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .onChange(of: selection, initial: true) { _, section in
+                proxy.scrollTo(section)
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 16)
-        .frame(width: 220, alignment: .topLeading)
-        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .frame(width: 204)
         .background(FoilTheme.sidebarBackground)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("appShell.sidebar")
@@ -167,21 +176,24 @@ struct FoilSidebarView: View {
         HStack(spacing: 10) {
             FoilCylinderMark(size: 30)
             Text(AppBrand.name)
-                .font(.headline.weight(.semibold))
+                .font(.title2.weight(.semibold))
                 .foregroundStyle(FoilTheme.deepTeal)
         }
         .padding(.horizontal, 6)
     }
 
-    private func sidebarGroup(title: String, sections: [FoilAppSection]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
+    private func sidebarGroup(title: String? = nil, sections: [FoilAppSection]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let title {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 9)
+                    .padding(.bottom, 3)
+            }
 
             ForEach(sections, id: \.self) { section in
-                sidebarButton(section)
+                sidebarButton(section).id(section)
             }
         }
     }
@@ -191,7 +203,7 @@ struct FoilSidebarView: View {
             selection = section
         } label: {
             HStack(spacing: 6) {
-                Label { Text(section.title) } icon: { section.icon }
+                Label { Text(section.title) } icon: { section.icon.frame(width: 17) }
                     .font(.system(size: 13, weight: selection == section ? .semibold : .regular))
                 Spacer(minLength: 0)
                 if section == .agentAccess {
@@ -200,12 +212,12 @@ struct FoilSidebarView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 9)
-            .padding(.vertical, 7)
+            .padding(.vertical, 6)
             .foregroundStyle(selection == section ? FoilTheme.deepTeal : .primary)
             .background {
                 if selection == section {
                     RoundedRectangle(cornerRadius: 7)
-                        .fill(FoilTheme.deepTeal.opacity(0.11))
+                        .fill(FoilTheme.selection)
                 }
             }
         }
@@ -219,10 +231,10 @@ struct FoilSidebarView: View {
         if appState.agentAccessPendingApprovalCount > 0 {
             Text("\(appState.agentAccessPendingApprovalCount)")
                 .font(.caption2.weight(.semibold))
-                .foregroundStyle(FoilTheme.deepTeal)
+                .foregroundStyle(FoilTheme.studio)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 2)
-                .background(FoilTheme.deepTeal.opacity(0.11), in: Capsule())
+                .background(FoilTheme.warmYellow, in: Capsule())
                 .accessibilityHidden(true)
         }
 
