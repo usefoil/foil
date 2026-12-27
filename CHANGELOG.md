@@ -1,3 +1,9 @@
+## [1.18.2](https://github.com/usefoil/foil/compare/v1.18.1...v1.18.2) (2026-12-27)
+
+- Quit is now always visible next to History and Settings at the bottom of the Foil menu.
+- Click ••• to see More options at the top of the menu, even when you’ve scrolled down. Click Done to return to your transcript.
+
+
 ## [1.18.1](https://github.com/usefoil/foil/compare/v1.18.0...v1.18.1) (2026-12-26)
 
 - After you click Stop in the menu bar, Foil closes the menu so your words paste into the active editor automatically.
