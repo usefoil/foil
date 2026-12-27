@@ -17,6 +17,14 @@ struct ReleaseNote: Equatable, Identifiable {
 enum ReleaseNotes {
     static let recent: [ReleaseNote] = [
         ReleaseNote(
+            title: "1.18.2",
+            date: "December 27, 2026",
+            highlights: [
+                "Quit is now always visible next to History and Settings at the bottom of the Foil menu.",
+                "Click ••• to see More options at the top of the menu, even when you’ve scrolled down. Click Done to return to your transcript."
+            ]
+        ),
+        ReleaseNote(
             title: "1.18.1",
             date: "December 26, 2026",
             highlights: [

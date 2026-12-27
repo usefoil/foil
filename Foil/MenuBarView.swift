@@ -101,11 +101,14 @@ struct MenuBarView: View {
         VStack(spacing: 0) {
             studioHeader
 
+            let maxDetailsHeight: CGFloat = 355
             ViewThatFits(in: .vertical) {
                 details.fixedSize(horizontal: false, vertical: true)
                 ScrollView { details }
+                    .frame(height: maxDetailsHeight)
+                    .id(showsDetails) // Reveal the new controls even if the transcript was scrolled.
             }
-            .frame(maxHeight: 355)
+            .frame(maxHeight: maxDetailsHeight)
             // MenuBarExtra otherwise collapses the scrollable fallback to zero height.
             .fixedSize(horizontal: false, vertical: true)
 
@@ -121,6 +124,11 @@ struct MenuBarView: View {
                     Label("Settings", systemImage: "slider.horizontal.3")
                 }
                 .accessibilityIdentifier("menu.settingsButton")
+                Spacer()
+                Button("Quit", systemImage: "power") { NSApplication.shared.terminate(nil) }
+                    .accessibilityIdentifier("menu.quitButton")
+                    .accessibilityLabel("Quit \(AppBrand.name)")
+                    .help("Quit \(AppBrand.name)")
             }
             .buttonStyle(.plain)
             .foregroundStyle(FoilTheme.deepTeal)
@@ -184,13 +192,23 @@ struct MenuBarView: View {
                 Button {
                     showsDetails.toggle()
                 } label: {
-                    Image(systemName: showsDetails ? "chevron.up" : "ellipsis")
-                        .frame(width: 28, height: 26)
-                        .contentShape(Rectangle())
+                    Group {
+                        if showsDetails {
+                            Text("Done")
+                                .fontWeight(.medium)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(.white.opacity(0.16), in: Capsule())
+                        } else {
+                            Image(systemName: "ellipsis")
+                        }
+                    }
+                    .frame(minWidth: 28, minHeight: 26)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityLabel(showsDetails ? "Hide details" : "More options")
                 .accessibilityIdentifier("menu.moreButton")
-                .help("Setup, cleanup, help and quit")
+                .help(showsDetails ? "Hide details" : "Show setup, cleanup and help")
             }
 
             if let blocker = recordingBlocker {
@@ -234,6 +252,9 @@ struct MenuBarView: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if showsDetails {
+                additionalActions
+            }
             if let failure = appState.recordingInputFailure {
                 recordingInputRecovery(failure)
             }
@@ -242,9 +263,6 @@ struct MenuBarView: View {
                 setupPanel(issues)
             } else if showsDetails || appState.isSetupCheckRunning || appState.needsSetupAttention {
                 setupCheckRow
-            }
-            if showsDetails {
-                additionalActions
             }
             if shouldShowFeedbackPanel {
                 feedbackPanel
@@ -260,6 +278,8 @@ struct MenuBarView: View {
 
     private var additionalActions: some View {
         VStack(alignment: .leading, spacing: 10) {
+            Text("More options")
+                .font(.headline)
             if appState.canStartRecordingControl && !showsSessionStrip {
                 Text(session.detail)
                     .font(.callout)
@@ -281,9 +301,6 @@ struct MenuBarView: View {
                 Spacer()
                 Button("Copy Setup Report", systemImage: "doc.on.clipboard", action: copySetupReport)
                     .accessibilityIdentifier("menu.copySetupReportButton")
-                Spacer()
-                Button("Quit", systemImage: "power") { NSApplication.shared.terminate(nil) }
-                    .accessibilityLabel("Quit \(AppBrand.name)")
             }
             AppVersionFooter(accessibilityIdentifier: "menu.appVersionFooter")
             Divider()
