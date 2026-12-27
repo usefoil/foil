@@ -6,7 +6,6 @@ final class FoilUITests: XCTestCase {
     private var app: XCUIApplication!
     private let openHistoryNotification = Notification.Name("com.neonwatty.Foil.uiTests.openHistory")
     private let openHelpNotification = Notification.Name("com.neonwatty.Foil.uiTests.openHelp")
-    private let runSetupCheckNotification = Notification.Name("com.neonwatty.Foil.uiTests.runSetupCheck")
     private let historyCommandNotification = Notification.Name("com.neonwatty.Foil.uiTests.historyCommand")
     private let onboardingCommandNotification = Notification.Name("com.neonwatty.Foil.uiTests.onboardingCommand")
     private let appCommandNotification = Notification.Name("com.neonwatty.Foil.uiTests.appCommand")
@@ -98,6 +97,9 @@ final class FoilUITests: XCTestCase {
         XCTAssertEqual(homeNavItem.value as? String, "Selected")
         XCTAssertTrue(elementExists(id: "appShell.nav.history", timeout: 2), app.debugDescription)
         XCTAssertTrue(elementExists(id: "appShell.nav.insights", timeout: 2), app.debugDescription)
+        XCTAssertTrue(elementExists(id: "appShell.nav.settings.iphone", timeout: 2), app.debugDescription)
+        XCTAssertTrue(elementExists(id: "appShell.nav.settings.agentAccess", timeout: 2), app.debugDescription)
+        XCTAssertTrue(elementExists(id: "appShell.nav.settings.whatsNew", timeout: 2), app.debugDescription)
         XCTAssertTrue(elementExists(id: "appShell.nav.settings.general", timeout: 2), app.debugDescription)
         XCTAssertTrue(elementExists(id: "appShell.nav.settings.recording", timeout: 2), app.debugDescription)
         XCTAssertTrue(elementExists(id: "appShell.nav.settings.transcription", timeout: 2), app.debugDescription)
@@ -649,7 +651,7 @@ final class FoilUITests: XCTestCase {
             app.debugDescription
         )
         let reviewScreenshot = XCTAttachment(screenshot: app.screenshot())
-        reviewScreenshot.name = "Agent Access proposal review light appearance"
+        reviewScreenshot.name = "Agent Access proposal review"
         reviewScreenshot.lifetime = .keepAlways
         add(reviewScreenshot)
         let spokenForm = app.textFields["Spoken form"].firstMatch
@@ -886,7 +888,43 @@ final class FoilUITests: XCTestCase {
         XCTAssertFalse(app.windows["Settings"].exists, app.debugDescription)
     }
 
+    func testStudioMenuShowsTranscriptAndTracksRecordingSettings() {
+        // The separate control-center window doesn't reproduce MenuBarExtra's sizing.
+        openAppShellSettings(navID: "appShell.nav.settings.recording")
+        let statusItem = app.statusItems.firstMatch
+        XCTAssertTrue(statusItem.waitForExistence(timeout: 4))
+        let menu = app.dialogs.containing(.button, identifier: "menu.moreButton").firstMatch
+
+        func checkMenu(_ instruction: String, expand: Bool = false) {
+            statusItem.click()
+            XCTAssertTrue(menu.waitForExistence(timeout: 3))
+            defer { statusItem.click() }
+            let shortcut = menu.descendants(matching: .any)[instruction].firstMatch
+            XCTAssertTrue(shortcut.waitForExistence(timeout: 2), menu.debugDescription)
+            XCTAssertTrue(menu.buttons["menu.lastResult.copyButton"].isHittable)
+            XCTAssertTrue(menu.buttons["menu.lastResult.pasteAgainButton"].isHittable)
+            if expand {
+                menu.buttons["menu.moreButton"].click()
+                let testSetup = menu.buttons["menu.setup.test.action"]
+                XCTAssertTrue(testSetup.waitForExistence(timeout: 2))
+                XCTAssertTrue(testSetup.isHittable)
+                XCTAssertTrue(menu.buttons["menu.settingsButton"].isHittable)
+            }
+        }
+
+        checkMenu("Hold Right Command to talk", expand: true)
+        app.popUpButtons["settings.hotkeyPicker"].firstMatch.click()
+        app.menuItems["Globe / Fn"].firstMatch.click()
+        checkMenu("Hold Globe/Fn to talk")
+        app.popUpButtons["settings.recordingModePicker"].firstMatch.click()
+        app.menuItems["Toggle"].firstMatch.click()
+        checkMenu("Press Globe/Fn to talk")
+    }
+
     func testControlCenterShowsRecentSuccessfulTranscriptions() {
+        XCTAssertTrue(app.staticTexts["Second searchable transcript."].waitForExistence(timeout: 2), app.debugDescription)
+        XCTAssertFalse(app.staticTexts["Seeded transcript for UI testing."].exists)
+        clickElement(button(id: "menu.recentButton", fallbackLabel: "Show recent transcriptions"))
         XCTAssertTrue(app.staticTexts["Recent Transcriptions"].waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertTrue(app.staticTexts["Second searchable transcript."].exists, app.debugDescription)
         XCTAssertTrue(app.staticTexts["Seeded transcript for UI testing."].exists, app.debugDescription)
@@ -897,8 +935,9 @@ final class FoilUITests: XCTestCase {
     }
 
     func testSetupCheckCanBeRunInline() {
-        relaunchWithArguments(["--ui-testing", "--reset-defaults", "--seed-setup-unknown"])
-        postUITestCommand(runSetupCheckNotification)
+        relaunchWithArguments(["--ui-testing", "--reset-defaults", "--seed-setup-ready"])
+        clickElement(button(id: "menu.moreButton", fallbackLabel: "More options"))
+        clickElement(button(id: "menu.setup.test.action", fallbackLabel: "Test"))
 
         XCTAssertTrue(app.staticTexts["Setup Tested"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.staticTexts["Ready to record"].exists)
@@ -1671,6 +1710,7 @@ final class FoilUITests: XCTestCase {
     func testMenuBarShowsCleanupGroupStatusWithoutGlobalModeSelector() {
         relaunchWithArguments(["--ui-testing", "--reset-defaults", "--seed-history"])
 
+        clickElement(button(id: "menu.moreButton", fallbackLabel: "More options"))
         assertDefaultCleanupGroupStatusVisible()
         XCTAssertFalse(elementExists(id: "menu.recording.activeCleanupModePicker", timeout: 1), app.debugDescription)
     }
@@ -1970,6 +2010,15 @@ final class FoilUITests: XCTestCase {
         let toggle = app.descendants(matching: .any)["settings.wifi.sharing"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 4))
         XCTAssertFalse(app.buttons["settings.wifi.invite"].exists)
+        clickElement(app.buttons["settings.wifi.openTranscription"])
+        XCTAssertTrue(providerPickerExists(timeout: 4), app.debugDescription)
+    }
+
+    func testPasteSettingsLinkOpensExperimentalRoutingControls() {
+        openAppShellSettings(navID: "appShell.nav.settings.paste")
+        clickElement(app.buttons["settings.paste.openExperimental"])
+        XCTAssertTrue(elementExists(id: "settings.asyncPasteToggle", timeout: 3), app.debugDescription)
+        XCTAssertTrue(elementExists(id: "settings.queuedPasteToggle", timeout: 3), app.debugDescription)
     }
 
     func testMockTogglePersistsAcrossLaunches() {
@@ -2080,7 +2129,7 @@ final class FoilUITests: XCTestCase {
         postUITestCommand(appCommandNotification, userInfo: ["command": "cancelTranscription"])
 
         XCTAssertTrue(waitForSessionTitle("Ready", timeout: 4), app.debugDescription)
-        XCTAssertFalse(cancelButton.isEnabled)
+        XCTAssertTrue(cancelButton.waitForNonExistence(timeout: 2))
     }
 
     func testFloatingStatusCanBeEnabled() {
@@ -3591,10 +3640,9 @@ final class FoilUITests: XCTestCase {
         let startButton = app.buttons["menu.recording.startButton"]
         let stopButton = app.buttons["menu.recording.stopButton"]
         let cancelButton = app.buttons["menu.recording.cancelButton"]
-        XCTAssertTrue(startButton.waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertTrue(stopButton.waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertTrue(cancelButton.waitForExistence(timeout: 2), app.debugDescription)
-        XCTAssertFalse(startButton.isEnabled, "Start should be disabled while recording.")
+        XCTAssertFalse(startButton.exists, "Start should be hidden while recording.")
         XCTAssertTrue(stopButton.isEnabled, "Stop should be enabled while recording.")
         XCTAssertTrue(cancelButton.isEnabled, "Cancel should be enabled while recording.")
         XCTAssertEqual(cancelButton.label, "Cancel recording")
@@ -3617,11 +3665,9 @@ final class FoilUITests: XCTestCase {
         let stopButton = app.buttons["menu.recording.stopButton"]
         let cancelButton = app.buttons["menu.recording.cancelButton"]
         XCTAssertTrue(startButton.waitForExistence(timeout: 2), app.debugDescription)
-        XCTAssertTrue(stopButton.waitForExistence(timeout: 2), app.debugDescription)
-        XCTAssertTrue(cancelButton.waitForExistence(timeout: 2), app.debugDescription)
         XCTAssertTrue(startButton.isEnabled, "Start should be enabled when the live smoke returns to Ready.")
-        XCTAssertFalse(stopButton.isEnabled, "Stop should be disabled when the live smoke returns to Ready.")
-        XCTAssertFalse(cancelButton.isEnabled, "Cancel should be disabled when the live smoke returns to Ready.")
+        XCTAssertFalse(stopButton.exists, "Stop should be hidden when the live smoke returns to Ready.")
+        XCTAssertFalse(cancelButton.exists, "Cancel should be hidden when the live smoke returns to Ready.")
     }
 
     private func writeLiveMicrophoneScreenshotIfRequested(to url: URL?) {

@@ -75,12 +75,24 @@ final class TranscriptionHistory {
     /// The provider transcript before local correction and Cleanup. Never written to disk.
     private(set) var lastSessionOriginalTranscript: String?
     private var lastSessionRecordID: UUID?
-    var lastRecoverableText: String? {
+
+    /// A successful retry can update an older row. Session-only results have no saved row.
+    var lastRecoverableRecord: TranscriptionRecord? {
         if let lastSessionRecordID {
-            return records.first { $0.id == lastSessionRecordID }?.text ?? successfulRecords.first?.text
+            if let record = records.first(where: { $0.id == lastSessionRecordID }), !record.isFailure {
+                return record
+            }
+        } else if lastSessionTranscript != nil {
+            return nil
         }
-        return lastSessionTranscript ?? successfulRecords.first?.text
+        return records.first { !$0.isFailure }
     }
+
+    var lastRecoverableText: String? {
+        if lastSessionRecordID == nil, let lastSessionTranscript { return lastSessionTranscript }
+        return lastRecoverableRecord?.text
+    }
+
     var lastRecoverableOriginalText: String? {
         guard let original = lastSessionOriginalTranscript,
               let final = lastSessionTranscript,

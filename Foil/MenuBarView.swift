@@ -29,9 +29,8 @@ struct MenuBarView: View {
 
     @Environment(\.openWindow) private var openWindow
 
-    private var lastSuccess: TranscriptionRecord? {
-        history.records.first { !$0.isFailure }
-    }
+    @State private var showsDetails = false
+    @State private var showsRecent = false
 
     private var recentSuccesses: [TranscriptionRecord] {
         history.recentSuccessfulRecords(limit: 3)
@@ -39,72 +38,100 @@ struct MenuBarView: View {
 
     private var session: AppState.SessionPresentation {
         appState.sessionPresentation(
-            hotkeyLabel: hotkeyLabel,
-            hasRetryableFailure: history.retryableRecord != nil,
+            hotkeyLabel: appState.hotkeyDisplayName,
+            hasRetryableFailure: appState.isError && history.retryableRecord != nil,
             hasLastSuccess: history.lastRecoverableText != nil
         )
     }
 
-    private var apiKeyRecoveryDetail: String {
-        appState.selectedTranscriptionProvider.requiresAPIKey
-            ? "Add your \(appState.selectedTranscriptionProvider.displayName) API key to enable transcription."
-            : "API key optional for this provider."
+    private struct SetupIssue {
+        let title: String
+        let state: AppState.PermissionState
+        let reason: String
+        let recovery: String
+        let actionTitle: String
+        let action: (() -> Void)?
     }
 
-    private var microphoneActionTitle: String? {
-        switch appState.microphoneState {
-        case .ready:
-            nil
-        case .unknown:
-            "Check"
-        case .needsAction(AppState.noMicrophoneDetectedMessage):
-            "Recording Settings"
-        case .needsAction:
-            "Open Settings"
+    // The header presents the first unresolved issue. Other fixes stay available below it.
+    private var setupIssues: [SetupIssue] {
+        var issues: [SetupIssue] = []
+        if appState.accessibilityState != .ready {
+            issues.append(SetupIssue(
+                title: "Accessibility", state: appState.accessibilityState,
+                reason: "Enable Accessibility before recording.", recovery: accessibilityRecoveryDetail,
+                actionTitle: "Open Settings", action: onOpenAccessibility
+            ))
         }
-    }
-
-    private var microphoneAction: (() -> Void)? {
         switch appState.microphoneState {
-        case .ready:
-            nil
         case .unknown:
-            onCheckMicrophone
-        case .needsAction(AppState.noMicrophoneDetectedMessage):
-            openRecordingSettings
-        case .needsAction:
-            onOpenMicrophone
+            issues.append(SetupIssue(
+                title: "Microphone", state: .unknown,
+                reason: "Check microphone access before recording.", recovery: microphoneRecoveryDetail,
+                actionTitle: "Check", action: onCheckMicrophone
+            ))
+        case .needsAction(let message):
+            let missingInput = message == AppState.noMicrophoneDetectedMessage
+                || message == AppState.selectedMicrophoneUnavailableMessage
+            issues.append(SetupIssue(
+                title: "Microphone", state: appState.microphoneState,
+                reason: microphoneBlockedReason(for: message), recovery: microphoneRecoveryDetail,
+                actionTitle: missingInput ? "Recording Settings" : "Open Settings",
+                action: missingInput ? openRecordingSettings : onOpenMicrophone
+            ))
+        case .ready:
+            break
         }
+        if appState.apiKeyState != .ready {
+            let provider = appState.selectedTranscriptionProvider
+            let needsKey = provider.requiresAPIKey
+            issues.append(SetupIssue(
+                title: needsKey ? "\(provider.displayName) API key" : provider.displayName,
+                state: appState.apiKeyState,
+                reason: needsKey ? "Add your \(provider.displayName) API key before recording." : "Finish provider setup before recording.",
+                recovery: needsKey ? "Add your \(provider.displayName) API key to enable transcription." : "Check the provider in Transcription settings.",
+                actionTitle: needsKey ? "Add Key" : "Transcription",
+                action: needsKey ? { openWindow(id: "api-key-setup") } : openTranscriptionSettings
+            ))
+        }
+        return issues
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            menuHeader
-            toolbarActions
-            sessionStrip
-            if let failure = appState.recordingInputFailure {
-                recordingInputRecovery(failure)
+        VStack(spacing: 0) {
+            studioHeader
+
+            ViewThatFits(in: .vertical) {
+                details.fixedSize(horizontal: false, vertical: true)
+                ScrollView { details }
             }
-            if appState.needsSetupAttention {
-                setupPanel
-            }
-            if shouldShowFeedbackPanel {
-                feedbackPanel
-            }
-            if shouldShowQueuedPasteSection {
-                queuedPasteSection
-            }
-            recordingControlsSection
-            recentTranscriptionsSection
+            .frame(maxHeight: 355)
+            // MenuBarExtra otherwise collapses the scrollable fallback to zero height.
+            .fixedSize(horizontal: false, vertical: true)
+
             Divider()
-                .opacity(0.55)
-            AppVersionFooter(accessibilityIdentifier: "menu.appVersionFooter")
+                .padding(.horizontal, 10)
+            HStack {
+                Button(action: openHistory) {
+                    Label("History", systemImage: "clock.arrow.circlepath")
+                }
+                .accessibilityIdentifier("menu.historyButton")
+                Spacer()
+                Button(action: openSettings) {
+                    Label("Settings", systemImage: "slider.horizontal.3")
+                }
+                .accessibilityIdentifier("menu.settingsButton")
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(FoilTheme.deepTeal)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
         }
-        .accessibilityIdentifier("menu.controlCenter")
-        .padding(14)
-        .frame(width: 380)
+        .padding(6)
+        .frame(width: 352)
         .background(FoilTheme.windowBackground)
-        .environment(\.colorScheme, .light)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("menu.controlCenter")
         .onAppear {
             if let onRefreshSetupHealth {
                 onRefreshSetupHealth()
@@ -112,139 +139,180 @@ struct MenuBarView: View {
                 appState.refreshApiKeyState()
             }
         }
-    }
-
-    private var menuHeader: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                FoilCylinderMark(size: 30)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(AppBrand.name)
-                        .font(.headline.weight(.semibold))
-                        .foregroundStyle(FoilTheme.deepTeal)
-                    Text(session.title)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
-
-            Button {
-                openFoil()
-            } label: {
-                Label("Open Foil", systemImage: "macwindow")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(FoilTheme.deepTeal)
-            .accessibilityIdentifier("menu.openFoilButton")
-            .help("Open Foil")
-            Button("Copy last result") {
-                if let text = history.lastRecoverableText { copy(text) }
-            }
-            .disabled(history.lastRecoverableText == nil)
-            .accessibilityIdentifier("menu.copyLastResultButton")
+        .onDisappear {
+            showsDetails = false
+            showsRecent = false
         }
     }
 
-    private var toolbarActions: some View {
-        HStack(spacing: 8) {
-            Button {
-                openSettings()
-            } label: {
-                Label("Settings", systemImage: "gearshape")
-            }
-            .labelStyle(.titleAndIcon)
-            .accessibilityIdentifier("menu.settingsButton")
-            .help("Open Settings")
+    private var showsSessionStrip: Bool {
+        appState.status != .idle || (appState.canStartRecordingControl && (session.tone != .neutral || appState.transientResult != nil))
+    }
 
-            Button {
-                openHistory()
-            } label: {
-                Label("History", systemImage: "clock")
-            }
-            .labelStyle(.titleAndIcon)
-            .accessibilityLabel("History")
-            .accessibilityIdentifier("menu.historyButton")
-            .help("Open History")
-
-            Button {
-                openTroubleshooting()
-            } label: {
-                Image(systemName: "questionmark.circle")
-            }
-            .accessibilityLabel("Help")
-            .accessibilityIdentifier("menu.helpButton")
-            .help("Open troubleshooting")
-
-            Button {
-                copySetupReport()
-            } label: {
-                Image(systemName: "doc.on.clipboard")
-            }
-            .accessibilityLabel("Copy Setup Report")
-            .accessibilityIdentifier("menu.copySetupReportButton")
-            .help("Copy Setup Report")
-
-            Spacer()
-
-            if history.retryableRecord != nil {
-                Button {
-                    onRetry?()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
+    private var studioHeader: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Button(action: openFoil) {
+                    HStack(spacing: 6) {
+                        FoilCylinderMark(size: 34, showsTile: false)
+                        Text(AppBrand.name).font(.title3.weight(.semibold))
+                    }
+                    .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Retry Last Failure")
-                .help("Retry Last Failure")
+                .accessibilityLabel("Open Foil")
+                .accessibilityIdentifier("menu.openFoilButton")
+                .help("Open Foil")
+
+                Spacer()
+                if appState.status == .recording {
+                    LiveAudioLevelBars(
+                        levels: appState.audioLevelHistory, phase: .recording,
+                        barCount: 10, height: 18, tint: FoilTheme.warmYellow
+                    )
+                }
+                if let timer = session.timerText {
+                    Text(timer)
+                        .monospacedDigit()
+                        .accessibilityIdentifier("menu.status.timer")
+                }
+                if appState.canStartRecordingControl && !showsSessionStrip {
+                    Text(session.title)
+                        .font(.callout)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .accessibilityIdentifier("menu.status.title")
+                }
+                Button {
+                    showsDetails.toggle()
+                } label: {
+                    Image(systemName: showsDetails ? "chevron.up" : "ellipsis")
+                        .frame(width: 28, height: 26)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(showsDetails ? "Hide details" : "More options")
+                .accessibilityIdentifier("menu.moreButton")
+                .help("Setup, cleanup, help and quit")
             }
 
-            Button {
-                NSApplication.shared.terminate(nil)
-            } label: {
-                Image(systemName: "power")
+            if let blocker = recordingBlocker {
+                Text(blocker.detail)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("menu.recording.blockedReason")
+                if let title = blocker.actionTitle, let action = blocker.action {
+                    Button(title, action: action)
+                        .buttonStyle(StudioActionStyle())
+                        .accessibilityIdentifier("menu.recording.blockedAction")
+                }
+            } else {
+                if showsSessionStrip {
+                    sessionStrip
+                }
+                if appState.canStartRecordingControl {
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            StudioShortcut(appState: appState, compact: true)
+                                .fixedSize()
+                            Spacer(minLength: 6)
+                            startButton
+                        }
+                        VStack(alignment: .leading, spacing: 9) {
+                            StudioShortcut(appState: appState, compact: true)
+                            startButton
+                        }
+                    }
+                } else if appState.canCancelRecordingControl || appState.canCancelTranscriptionControl {
+                    recordingControls
+                }
             }
-            .accessibilityLabel("Quit \(AppBrand.name)")
-            .help("Quit \(AppBrand.name)")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14)
+        .padding(.top, 6)
+        .padding(.bottom, 14)
+        .background(FoilTheme.studio, in: .rect(cornerRadius: 15))
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let failure = appState.recordingInputFailure {
+                recordingInputRecovery(failure)
+            }
+            let issues = setupIssues
+            if !issues.isEmpty {
+                setupPanel(issues)
+            } else if showsDetails || appState.isSetupCheckRunning || appState.needsSetupAttention {
+                setupCheckRow
+            }
+            if showsDetails {
+                additionalActions
+            }
+            if shouldShowFeedbackPanel {
+                feedbackPanel
+            }
+            if shouldShowQueuedPasteSection {
+                queuedPasteSection
+            }
+            recentTranscriptionsSection
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+    }
+
+    private var additionalActions: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if appState.canStartRecordingControl && !showsSessionStrip {
+                Text(session.detail)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            CleanupGroupStatusView(
+                group: appState.defaultCleanupGroup,
+                effectiveMode: appState.effectiveTranscriptProcessingMode,
+                title: "Default cleanup group",
+                accessibilityIdentifier: "menu.recording.cleanupGroupStatus",
+                descriptionAccessibilityIdentifier: "menu.recording.cleanupGroupDescription"
+            )
+            if history.retryableRecord != nil {
+                Button("Retry Last Failure", systemImage: "arrow.clockwise") { onRetry?() }
+            }
+            HStack {
+                Button("Help", systemImage: "questionmark.circle", action: openTroubleshooting)
+                    .accessibilityIdentifier("menu.helpButton")
+                Spacer()
+                Button("Copy Setup Report", systemImage: "doc.on.clipboard", action: copySetupReport)
+                    .accessibilityIdentifier("menu.copySetupReportButton")
+                Spacer()
+                Button("Quit", systemImage: "power") { NSApplication.shared.terminate(nil) }
+                    .accessibilityLabel("Quit \(AppBrand.name)")
+            }
+            AppVersionFooter(accessibilityIdentifier: "menu.appVersionFooter")
+            Divider()
         }
         .buttonStyle(.borderless)
     }
 
-    private var setupPanel: some View {
+    private func setupPanel(_ issues: [SetupIssue]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Setup")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
-                Label(
-                    appState.needsSetupAttention ? "Needs attention" : "Ready",
-                    systemImage: appState.needsSetupAttention ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
-                )
-                .font(.caption)
-                .foregroundStyle(appState.needsSetupAttention ? FoilTheme.statusWarning : FoilTheme.statusSuccess)
-                .accessibilityIdentifier("menu.setup.summary")
+                Label("Needs attention", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(FoilTheme.statusWarning)
+                    .accessibilityIdentifier("menu.setup.summary")
             }
 
-            permissionRow(
-                title: "Accessibility",
-                state: appState.accessibilityState,
-                actionTitle: "Open Settings",
-                recoveryDetail: accessibilityRecoveryDetail,
-                action: onOpenAccessibility
-            )
-            permissionRow(
-                title: "Microphone",
-                state: appState.microphoneState,
-                actionTitle: microphoneActionTitle,
-                recoveryDetail: microphoneRecoveryDetail,
-                action: microphoneAction
-            )
-            permissionRow(
-                title: "\(appState.selectedTranscriptionProvider.displayName) API key",
-                state: appState.apiKeyState,
-                actionTitle: "Add Key",
-                recoveryDetail: apiKeyRecoveryDetail,
-                action: { openWindow(id: "api-key-setup") }
-            )
+            ForEach(issues, id: \.title) { issue in
+                let inHeader = appState.status == .idle && !appState.isSetupCheckRunning && issues.first?.title == issue.title
+                permissionRow(
+                    title: issue.title,
+                    state: issue.state,
+                    actionTitle: inHeader ? nil : issue.actionTitle,
+                    recoveryDetail: issue.recovery,
+                    action: issue.action
+                )
+            }
 
             Divider()
                 .opacity(0.5)
@@ -253,6 +321,7 @@ struct MenuBarView: View {
         }
         .padding(10)
         .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("menu.setup.panel")
     }
 
@@ -269,18 +338,19 @@ struct MenuBarView: View {
                     .lineLimit(2)
                     .accessibilityIdentifier("menu.setup.test.state")
                 Button(setupCheckButtonTitle) {
+                    showsDetails = true
                     onRunSetupCheck?()
                 }
                 .buttonStyle(.borderless)
                 .frame(minWidth: 48, minHeight: 18)
-                .disabled(appState.isSetupCheckRunning)
+                .disabled(appState.isSetupCheckRunning || (appState.status != .idle && !appState.isError))
                 .accessibilityIdentifier("menu.setup.test.action")
             }
             .font(.caption)
 
             if let recoveryDetail = setupCheckRecoveryDetail {
                 Text(recoveryDetail)
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -330,82 +400,83 @@ struct MenuBarView: View {
     }
 
     private var sessionStrip: some View {
-        HStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(sessionColor.opacity(0.14))
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
                 Image(systemName: session.systemImage)
-                    .font(.system(size: 16, weight: .semibold))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(sessionColor)
-            }
-            .frame(width: 32, height: 32)
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Text(session.title)
-                        .font(.headline)
-                        .lineLimit(2)
-                        .accessibilityIdentifier("menu.status.title")
-                    if let timerText = session.timerText {
-                        Text(timerText)
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("menu.status.timer")
+                    .foregroundStyle(session.tone == .warning ? FoilTheme.warmYellow : .white)
+                Text(session.title)
+                    .font(.headline)
+                    .lineLimit(3)
+                    .accessibilityIdentifier("menu.status.title")
+                Spacer(minLength: 0)
+                if let action = session.primaryAction, action != .copy, action != .pasteAgain {
+                    Button(action.title) {
+                        performSessionAction(action)
                     }
+                    .buttonStyle(StudioActionStyle())
+                    .accessibilityIdentifier("menu.status.action")
                 }
-                Text(session.detail)
-                    .font(.caption)
-                    .foregroundStyle(session.tone == .warning ? FoilTheme.statusWarning : .secondary)
-                    .lineLimit(2)
-                    .accessibilityIdentifier("menu.status.detail")
-                if appState.isApproachingTimeLimit {
-                    HStack(spacing: 4) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                        Text("\(appState.formattedRemainingTime) remaining")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    }
+            }
+            Text(session.detail)
+                .font(.callout)
+                .foregroundStyle(.white.opacity(0.88))
+                .lineLimit(3)
+                .help(session.detail)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("menu.status.detail")
+            if appState.isApproachingTimeLimit {
+                Label("\(appState.formattedRemainingTime) remaining", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(FoilTheme.warmYellow)
                     .accessibilityIdentifier("menu.status.timeLimitWarning")
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            if let action = session.primaryAction {
-                Button(action.title) {
-                    performSessionAction(action)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("menu.status.action")
             }
         }
-        .padding(10)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(sessionColor.opacity(0.18), lineWidth: 1)
-        }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("menu.sessionStrip")
+    }
+
+    private var supplementalFeedback: String? {
+        guard let message = appState.feedbackMessage,
+              message != appState.recordingInputFailure?.message,
+              message != appState.lastPasteSummary,
+              message != appState.statusText,
+              message != session.title,
+              message != appState.capturedTargetName.map({ "Target: \($0)" }),
+              !(appState.status == .transcribing && message == "Sending audio...") else { return nil }
+        return message
+    }
+
+    private var targetFeedback: String? {
+        if let target = appState.capturedTargetName {
+            let detail = "Target: \(target)"
+            return showsSessionStrip && session.detail.contains(detail) ? nil : detail
+        }
+        if appState.asyncPasteEnabled && appState.status == .recording {
+            return "Target will be captured when recording starts"
+        }
+        return nil
+    }
+
+    private var clipboardFeedback: String? {
+        guard let message = appState.clipboardFeedback else { return nil }
+        if showsSessionStrip && (session.detail.contains(message) || appState.transientResult == .clipboardFallback) { return nil }
+        return message
+    }
+
+    private var shouldShowFeedbackPanel: Bool {
+        targetFeedback != nil || supplementalFeedback != nil || clipboardFeedback != nil
     }
 
     private var feedbackPanel: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let target = appState.capturedTargetName {
-                Label("Target: \(target)", systemImage: "scope")
+            if let target = targetFeedback {
+                Label(target, systemImage: "scope")
                     .accessibilityIdentifier("menu.feedback.target")
-            } else if appState.asyncPasteEnabled {
-                Label("Target will be captured when recording starts", systemImage: "scope")
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("menu.feedback.targetHelp")
             }
-
-            if let message = appState.feedbackMessage, message != appState.recordingInputFailure?.message {
+            if let message = supplementalFeedback {
                 Label(message, systemImage: feedbackIcon)
                     .accessibilityIdentifier("menu.feedback.message")
             }
-
-            if let clipboard = appState.clipboardFeedback {
+            if let clipboard = clipboardFeedback {
                 Label(clipboard, systemImage: "clipboard")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("menu.feedback.clipboard")
@@ -415,14 +486,6 @@ struct MenuBarView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private var shouldShowFeedbackPanel: Bool {
-        appState.capturedTargetName != nil
-            || (appState.feedbackMessage != nil && appState.feedbackMessage != appState.recordingInputFailure?.message)
-            || appState.clipboardFeedback != nil
-            || (appState.asyncPasteEnabled && appState.status == .recording)
-            || (appState.queuedPasteEnabled && appState.status == .recording)
     }
 
     private func recordingInputRecovery(_ failure: AppState.RecordingInputFailure) -> some View {
@@ -565,149 +628,114 @@ struct MenuBarView: View {
     }
 
     private var recentTranscriptionsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let latest = history.lastRecoverableText
+        let preview = history.isPersistenceEnabled ? history.lastRecoverableRecord : nil
+        let previous = recentSuccesses.filter { $0.id != preview?.id }.prefix(2)
+        return VStack(alignment: .leading, spacing: 9) {
             HStack {
-                Text("Recent Transcriptions")
-                    .font(.subheadline.weight(.semibold))
+                Text("Last transcript")
+                    .textCase(.uppercase)
+                    .tracking(1)
+                    .fontWeight(.semibold)
                 Spacer()
-                Button {
-                    openHistory()
-                } label: {
-                    Image(systemName: "clock.arrow.circlepath")
+                if let preview {
+                    Text(preview.relativeTimestamp)
                 }
-                .accessibilityIdentifier("menu.lastResult.openHistoryButton")
-                .buttonStyle(.borderless)
-                .help("Open History")
             }
+            .font(.caption)
+            .foregroundStyle(.secondary)
 
-            if recentSuccesses.isEmpty {
-                Text("No successful transcriptions yet.")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("menu.lastResult.empty")
+            if let latest {
+                if preview != nil {
+                    Text(latest)
+                        .font(.system(.title3, weight: .regular))
+                        .lineSpacing(2)
+                        .lineLimit(3)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("menu.lastResult.text")
+                } else {
+                    Text(history.isPersistenceEnabled ? "Last transcript available for this session." : "History is off. Preview hidden.")
+                        .foregroundStyle(.secondary)
+                }
+                HStack(spacing: 12) {
+                    Button { copy(latest) } label: {
+                        Label("Copy", systemImage: "doc.on.doc")
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(FoilTheme.selection, in: .rect(cornerRadius: 8))
+                    }
+                    .accessibilityLabel("Copy")
+                    .accessibilityIdentifier("menu.lastResult.copyButton")
+                    Button("Paste Again", systemImage: "arrow.turn.down.left") {
+                        onPasteLast?()
+                    }
+                    .accessibilityIdentifier("menu.lastResult.pasteAgainButton")
+                    Spacer()
+                    if !previous.isEmpty {
+                        Button {
+                            showsRecent.toggle()
+                        } label: {
+                            Image(systemName: showsRecent ? "chevron.up" : "chevron.down")
+                                .frame(width: 24, height: 24)
+                                .contentShape(Rectangle())
+                        }
+                        .help("Recent Transcriptions")
+                        .accessibilityLabel(showsRecent ? "Hide recent transcriptions" : "Show recent transcriptions")
+                        .accessibilityIdentifier("menu.recentButton")
+                    }
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(FoilTheme.deepTeal)
             } else {
-                ForEach(Array(recentSuccesses.enumerated()), id: \.element.id) { index, record in
-                    recentTranscriptionRow(record, isLatest: index == 0)
-                }
+                Text("No successful transcriptions yet.")
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("menu.lastResult.empty")
             }
-
-            if let summary = appState.lastPasteSummary {
+            if let summary = appState.lastPasteSummary, summary != session.title,
+               !(showsSessionStrip && appState.transientResult == .clipboardFallback) {
                 Text(summary)
-                    .font(.caption)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("menu.lastPaste.summary")
             }
-        }
-        .padding(10)
-        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func recentTranscriptionRow(_ record: TranscriptionRecord, isLatest: Bool) -> some View {
-        VStack(alignment: .leading, spacing: isLatest ? 6 : 4) {
-            if let text = record.text {
-                Text(text)
-                    .font(isLatest ? .body : .caption)
-                    .lineLimit(isLatest ? 3 : 2)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier(isLatest ? "menu.lastResult.text" : "menu.recentResult.text")
-
-                HStack(spacing: 8) {
-                    Button {
-                        copy(text)
-                    } label: {
-                        Label("Copy", systemImage: "doc.on.doc")
-                    }
-                    .accessibilityIdentifier(isLatest ? "menu.lastResult.copyButton" : "menu.recentResult.copyButton")
-
-                    if isLatest {
-                        Button {
-                            onPasteLast?()
-                        } label: {
-                            Label("Paste Again", systemImage: "arrow.turn.down.left")
+            if showsRecent && !previous.isEmpty {
+                Divider()
+                Text("Recent Transcriptions").font(.headline)
+                ForEach(previous) { record in
+                    if let text = record.text {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(text)
+                                .lineLimit(2)
+                                .textSelection(.enabled)
+                                .accessibilityIdentifier("menu.recentResult.text")
+                            HStack {
+                                Button("Copy", systemImage: "doc.on.doc") { copy(text) }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityIdentifier("menu.recentResult.copyButton")
+                                Spacer()
+                                Text(record.relativeTimestamp).foregroundStyle(.secondary)
+                            }
                         }
-                        .accessibilityIdentifier("menu.lastResult.pasteAgainButton")
-                    }
-
-                    Spacer()
-                    Text(record.relativeTimestamp)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.borderless)
-                .labelStyle(.titleAndIcon)
-            }
-        }
-        .padding(isLatest ? 0 : 7)
-        .background {
-            if !isLatest {
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(.background.opacity(0.45))
-            }
-        }
-        .accessibilityIdentifier(isLatest ? "menu.lastResult.row" : "menu.recentResult.row")
-    }
-
-    private var recordingControlsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Record")
-                .font(.subheadline.weight(.semibold))
-            recordingControls
-            CleanupGroupStatusView(
-                group: appState.defaultCleanupGroup,
-                effectiveMode: appState.effectiveTranscriptProcessingMode,
-                title: "Default cleanup group",
-                accessibilityIdentifier: "menu.recording.cleanupGroupStatus",
-                descriptionAccessibilityIdentifier: "menu.recording.cleanupGroupDescription"
-            )
-            if let blocker = recordingBlocker {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(blocker.detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("menu.recording.blockedReason")
-                    Spacer()
-                    if let actionTitle = blocker.actionTitle, let action = blocker.action {
-                        Button(actionTitle) {
-                            action()
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityIdentifier("menu.recording.blockedAction")
                     }
                 }
             }
         }
-        .accessibilityIdentifier("menu.recording.section")
     }
 
-    private var recordingControls: some View {
-        HStack(spacing: 8) {
-            Button {
-                onStartRecording?()
-            } label: {
-                Label("Start", systemImage: "record.circle")
-            }
-            .disabled(!appState.canStartRecordingControl)
+    private var startButton: some View {
+        Button("Record", systemImage: "mic") { onStartRecording?() }
+            .buttonStyle(StudioActionStyle())
             .keyboardShortcut("r", modifiers: [.command])
             .accessibilityLabel("Start recording")
             .accessibilityHint("Begins recording audio for transcription.")
             .accessibilityIdentifier("menu.recording.startButton")
             .help("Start recording")
+    }
 
-            Button {
-                onStopRecording?()
-            } label: {
-                Label("Stop", systemImage: "stop.circle")
-            }
-            .disabled(!appState.canStopRecordingControl)
-            .keyboardShortcut(.return, modifiers: [])
-            .accessibilityLabel("Stop recording")
-            .accessibilityHint("Stops recording and starts transcription.")
-            .accessibilityIdentifier("menu.recording.stopButton")
-            .help("Stop recording and transcribe")
-
+    private var recordingControls: some View {
+        HStack(spacing: 14) {
+            Spacer()
             Button(role: .cancel) {
                 if appState.canCancelTranscriptionControl {
                     onCancelTranscription?()
@@ -717,14 +745,21 @@ struct MenuBarView: View {
             } label: {
                 Label("Cancel", systemImage: "xmark.circle")
             }
-            .disabled(!appState.canCancelRecordingControl && !appState.canCancelTranscriptionControl)
             .keyboardShortcut(.cancelAction)
             .accessibilityLabel(appState.canCancelTranscriptionControl ? "Cancel transcription" : "Cancel recording")
             .accessibilityHint(appState.canCancelTranscriptionControl ? "Stops waiting for the current transcription." : "Stops recording without transcription.")
             .accessibilityIdentifier("menu.recording.cancelButton")
-            .help(appState.canCancelTranscriptionControl ? "Cancel transcription" : "Cancel recording")
+
+            if appState.canStopRecordingControl {
+                Button("Stop", systemImage: "stop.fill") { onStopRecording?() }
+                    .buttonStyle(StudioActionStyle())
+                    .keyboardShortcut(.return, modifiers: [])
+                    .accessibilityLabel("Stop recording")
+                    .accessibilityHint("Stops recording and starts transcription.")
+                    .accessibilityIdentifier("menu.recording.stopButton")
+                    .help("Stop recording and transcribe")
+            }
         }
-        .buttonStyle(.borderless)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("menu.recording.controls")
     }
@@ -733,59 +768,15 @@ struct MenuBarView: View {
         guard appState.status == .idle, !appState.canStartRecordingControl else { return nil }
         if appState.isSetupCheckRunning { return ("Testing setup…", nil, nil) }
 
-        if appState.accessibilityState != .ready {
-            return (
-                "Enable Accessibility before recording.",
-                "Open Settings",
-                onOpenAccessibility
-            )
+        if let issue = setupIssues.first {
+            return (issue.reason, issue.actionTitle, issue.action)
         }
-
-        if appState.microphoneState != .ready {
-            switch appState.microphoneState {
-            case .unknown:
-                return (
-                    "Check microphone access before recording.",
-                    "Check",
-                    onCheckMicrophone
-                )
-            case .needsAction(let message):
-                return (
-                    microphoneBlockedReason(for: message),
-                    microphoneActionTitle,
-                    microphoneAction
-                )
-            case .ready:
-                break
-            }
-        }
-
-        if appState.apiKeyState != .ready {
-            return (
-                appState.selectedTranscriptionProvider.requiresAPIKey
-                    ? "Add your \(appState.selectedTranscriptionProvider.displayName) API key before recording."
-                    : "Finish provider setup before recording.",
-                "Add Key",
-                { openWindow(id: "api-key-setup") }
-            )
-        }
-
-        return nil
+        return ("Start a local model before recording.", "Transcription", openTranscriptionSettings)
     }
 
-    private var sessionColor: Color {
-        switch session.tone {
-        case .neutral:
-            .accentColor
-        case .active:
-            .red
-        case .progress:
-            .blue
-        case .success:
-            FoilTheme.statusSuccess
-        case .warning:
-            FoilTheme.statusWarning
-        }
+    private func openTranscriptionSettings() {
+        FoilAppSection.request(.transcription)
+        openAndActivateWindow(id: "main")
     }
 
     private func statusColor(for status: QueuedPasteStatus) -> Color {
@@ -899,8 +890,14 @@ struct MenuBarView: View {
         return "Allow microphone access before recording."
     }
 
+    // A previously successful test can outlive a permission or provider change.
+    private var currentSetupCheck: AppState.SetupCheckState {
+        if case .passed = appState.setupCheckState, !appState.isSetupReady { return .idle }
+        return appState.setupCheckState
+    }
+
     private var setupCheckTitle: String {
-        switch appState.setupCheckState {
+        switch currentSetupCheck {
         case .idle, .running:
             "Test Setup"
         case .passed:
@@ -911,7 +908,7 @@ struct MenuBarView: View {
     }
 
     private var setupCheckDetail: String {
-        switch appState.setupCheckState {
+        switch currentSetupCheck {
         case .idle:
             "Run local check"
         case .running:
@@ -924,7 +921,7 @@ struct MenuBarView: View {
     }
 
     private var setupCheckButtonTitle: String {
-        switch appState.setupCheckState {
+        switch currentSetupCheck {
         case .failed:
             "Retry"
         case .running:
@@ -935,7 +932,7 @@ struct MenuBarView: View {
     }
 
     private var setupCheckIcon: String {
-        switch appState.setupCheckState {
+        switch currentSetupCheck {
         case .idle:
             "checklist"
         case .running:
@@ -948,7 +945,7 @@ struct MenuBarView: View {
     }
 
     private var setupCheckColor: Color {
-        switch appState.setupCheckState {
+        switch currentSetupCheck {
         case .passed:
             FoilTheme.statusSuccess
         case .failed:
@@ -987,15 +984,6 @@ struct MenuBarView: View {
     private func openRecordingSettings() {
         FoilAppSection.request(.recording)
         openAndActivateWindow(id: "main")
-    }
-
-    private var hotkeyLabel: String {
-        switch appState.hotkeyChoice {
-        case .rightCommand: "Right Command"
-        case .rightOption: "Right Option"
-        case .globeFn: "Globe/Fn"
-        case .custom: appState.customHotkeyLabel.isEmpty ? "Custom" : appState.customHotkeyLabel
-        }
     }
 
     private var isUITesting: Bool {
@@ -1064,5 +1052,17 @@ struct MenuBarView: View {
                 window.makeKeyAndOrderFront(nil)
             }
         }
+    }
+}
+
+private struct StudioActionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(FoilTheme.studio)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(FoilTheme.warmYellow, in: Capsule())
+            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }

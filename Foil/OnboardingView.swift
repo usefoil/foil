@@ -622,7 +622,6 @@ struct FoilSetupSurface<Content: View>: View {
             .frame(width: width, alignment: .top)
             .frame(minHeight: minHeight, alignment: .top)
             .background(FoilTheme.windowBackground)
-            .environment(\.colorScheme, .light)
     }
 }
 
@@ -654,6 +653,7 @@ private extension View {
 
 struct FoilCylinderMark: View {
     var size: CGFloat = 44
+    var showsTile = true
 
     private let bars: [(x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, color: Color)] = [
         (275, 442, 44, 140, Color(red: 0.06, green: 0.25, blue: 0.27)),
@@ -674,8 +674,10 @@ struct FoilCylinderMark: View {
             let scale = min(proxy.size.width, proxy.size.height) / 1024
 
             ZStack {
-                RoundedRectangle(cornerRadius: 180 * scale, style: .continuous)
-                    .fill(Color(red: 0.12, green: 0.37, blue: 0.40))
+                if showsTile {
+                    RoundedRectangle(cornerRadius: 180 * scale, style: .continuous)
+                        .fill(Color(red: 0.12, green: 0.37, blue: 0.40))
+                }
 
                 Path { path in
                     path.move(to: CGPoint(x: 130 * scale, y: 162 * scale))

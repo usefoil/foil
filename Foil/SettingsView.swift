@@ -73,7 +73,6 @@ struct SettingsView: View {
     }
 
     enum ExperimentalCopy {
-        static let pasteRoutingPurpose = "Auto-pastes back into the app you started from while you keep working elsewhere."
         static let pasteTargetTitle = "Return to starting app"
         static let pasteTargetOnDescription = "After transcribing, refocuses the app where recording began and pastes there."
         static let pasteTargetOffDescription = "Pastes into the app active when transcription finishes."
@@ -214,9 +213,18 @@ struct SettingsView: View {
         VStack(spacing: 14) {
             if showsTabStrip {
                 settingsTabStrip
+            } else {
+                Text(selectedTab.title)
+                    .font(.largeTitle.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 20)
+                    .padding(.top, 10)
             }
 
             selectedSettingsPane
+                .scrollContentBackground(.hidden)
+                .tint(FoilTheme.midTeal)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             if showsTabStrip {
@@ -224,7 +232,7 @@ struct SettingsView: View {
             }
         }
         .accessibilityIdentifier("settings.root")
-        .scenePadding()
+        .padding(showsTabStrip ? 16 : 0)
         .frame(
             width: usesFixedFrame ? 760 : nil,
             height: usesFixedFrame ? 452 : nil
@@ -279,7 +287,12 @@ struct SettingsView: View {
         case .general:
             generalSettings
         case .recording:
-            recordingSettings
+            VStack(spacing: 0) {
+                recordingBanner
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 20)
+                recordingSettings
+            }
         case .transcription:
             transcriptionSettings
         case .iphone:
@@ -482,7 +495,6 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $isShowingVocabularyApprovals) {
                 VocabularyApprovalInboxView(appState: appState)
-                    .preferredColorScheme(.light)
             }
         }
         .formStyle(.grouped)
@@ -637,6 +649,23 @@ struct SettingsView: View {
         .formStyle(.grouped)
     }
 
+    private var recordingBanner: some View {
+        let instruction = appState.recordingMode == .hold ? "Release to transcribe." : "Press again to transcribe."
+        return StudioBanner(detail: appState.hasUnsetRecordingShortcut ? "Record a shortcut below." : instruction) {
+            StudioShortcut(appState: appState)
+        } illustration: {
+            // Static artwork is distinct from the live recording meter.
+            let heights: [CGFloat] = [4, 9, 16, 8, 5, 13, 28, 17, 8, 6, 11, 21, 14, 32, 45, 59, 42, 24, 15, 29, 19, 9, 4, 10, 23, 13, 5]
+            HStack(spacing: 4) {
+                ForEach(heights.indices, id: \.self) { index in
+                    Capsule()
+                        .fill(index == 15 ? FoilTheme.warmYellow : Color.white.opacity(0.34))
+                        .frame(width: 2, height: heights[index])
+                }
+            }
+        }
+    }
+
     private var recordingSettings: some View {
         let routes = recordingDevices ?? .read()
         let devices = routes.inputs
@@ -678,33 +707,6 @@ struct SettingsView: View {
             .accessibilityIdentifier("settings.recordingModePicker")
             .onChange(of: appState.recordingMode) { _, _ in onHotkeyChanged?() }
 
-            Section("Recording Sound") {
-                HStack {
-                    Picker("End", selection: $appState.recordingEndSoundCue) {
-                        ForEach(RecordingSoundCue.allCases) { cue in
-                            Text(cue.displayName).tag(cue)
-                        }
-                    }
-                    .accessibilityIdentifier("settings.recordingEndSoundPicker")
-
-                    Spacer()
-
-                    Button {
-                        soundPreviewPlayer.preview(appState.recordingEndSoundCue)
-                    } label: {
-                        Label("Preview", systemImage: "play.fill")
-                    }
-                    .help("Preview end sound")
-                    .accessibilityIdentifier("settings.recordingEndSoundPreviewButton")
-                }
-            }
-
-            Picker("Audio format", selection: $appState.selectedAudioFormat) {
-                Text("M4A").tag(AudioFormat.m4a)
-                Text("WAV").tag(AudioFormat.wav)
-                Text("FLAC").tag(AudioFormat.flac)
-            }
-
             Picker("Input Device", selection: $appState.selectedInputDeviceUID) {
                 Text("Automatic").tag(nil as String?)
                 if missingSelection, let selectedUID {
@@ -724,10 +726,6 @@ struct SettingsView: View {
             if let device = input.effectiveDevice {
                 LabeledContent("Microphone for next recording", value: device.name)
                     .accessibilityIdentifier("settings.effectiveRecordingInput")
-            }
-            if let output {
-                LabeledContent("System playback", value: output.name)
-                    .accessibilityIdentifier("settings.recordingPlaybackOutput")
             }
 
             if devices.isEmpty {
@@ -789,12 +787,44 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Recording Sound") {
+                HStack {
+                    Picker("End", selection: $appState.recordingEndSoundCue) {
+                        ForEach(RecordingSoundCue.allCases) { cue in
+                            Text(cue.displayName).tag(cue)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.recordingEndSoundPicker")
+
+                    Spacer()
+
+                    Button {
+                        soundPreviewPlayer.preview(appState.recordingEndSoundCue)
+                    } label: {
+                        Label("Preview", systemImage: "play.fill")
+                    }
+                    .help("Preview end sound")
+                    .accessibilityIdentifier("settings.recordingEndSoundPreviewButton")
+                }
+            }
+
             Section("Other Audio") {
                 Toggle("Pause supported browser media while recording", isOn: $appState.pauseBrowserMediaWhileRecording)
                     .accessibilityIdentifier("settings.pauseBrowserMediaToggle")
                 Text("Off by default. When enabled, Foil attempts to pause playing Chrome and Chromium tabs while recording. Other apps and system audio are not controlled.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+            DisclosureGroup("Audio format & playback") {
+                Picker("Audio format", selection: $appState.selectedAudioFormat) {
+                    Text("M4A").tag(AudioFormat.m4a)
+                    Text("WAV").tag(AudioFormat.wav)
+                    Text("FLAC").tag(AudioFormat.flac)
+                }
+                if let output {
+                    LabeledContent("System playback", value: output.name)
+                        .accessibilityIdentifier("settings.recordingPlaybackOutput")
+                }
             }
         }
         .formStyle(.grouped)
@@ -932,8 +962,8 @@ struct SettingsView: View {
     }
 
     private var cleanupSettings: some View {
-        HStack(alignment: .top, spacing: 14) {
-            cleanupGroupList
+        VStack(alignment: .leading, spacing: 12) {
+            cleanupGroupPicker
 
             Divider()
 
@@ -943,6 +973,7 @@ struct SettingsView: View {
                     .padding(.trailing, 4)
             }
         }
+        .padding(.horizontal, 20)
         .accessibilityIdentifier("settings.cleanupGroups.root")
         .onAppear {
             ensureSelectedCleanupGroupExists()
@@ -952,103 +983,62 @@ struct SettingsView: View {
         }
     }
 
-    private var cleanupGroupList: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Groups")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    let group = appState.createCleanupGroup(named: uniqueCleanupGroupName())
-                    selectedCleanupGroupID = group.id
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .help("Add cleanup group")
-                .accessibilityLabel("Add cleanup group")
-                .accessibilityIdentifier("settings.cleanupGroups.addGroupButton")
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
+    private var cleanupGroupPicker: some View {
+        HStack(spacing: 12) {
+            Text("Groups").font(.headline)
+            Picker("Cleanup group", selection: $selectedCleanupGroupID) {
                 ForEach(appState.cleanupGroups) { group in
-                    Button {
-                        selectedCleanupGroupID = group.id
-                    } label: {
-                        cleanupGroupListRow(group)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("settings.cleanupGroups.groupRow.\(group.id)")
+                    Text("\(group.name) · \(cleanupGroupSummary(group))")
+                        .tag(group.id)
+                        .accessibilityIdentifier("settings.cleanupGroups.groupRow.\(group.id)")
                 }
             }
-
-            HStack(spacing: 8) {
-                Button {
-                    moveSelectedCleanupGroup(delta: -1)
-                } label: {
-                    Image(systemName: "chevron.up")
-                }
-                .disabled(!canMoveSelectedCleanupGroup(delta: -1))
-                .help("Move group up")
-                .accessibilityLabel("Move group up")
-                .accessibilityIdentifier("settings.cleanupGroups.moveUpButton")
-
-                Button {
-                    moveSelectedCleanupGroup(delta: 1)
-                } label: {
-                    Image(systemName: "chevron.down")
-                }
-                .disabled(!canMoveSelectedCleanupGroup(delta: 1))
-                .help("Move group down")
-                .accessibilityLabel("Move group down")
-                .accessibilityIdentifier("settings.cleanupGroups.moveDownButton")
-
-                Spacer()
-
-                Button(role: .destructive) {
-                    guard appState.deleteCleanupGroup(id: selectedCleanupGroupID) else { return }
-                    selectedCleanupGroupID = CleanupGroup.defaultGroupID
-                } label: {
-                    Image(systemName: "trash")
-                }
-                .disabled(selectedCleanupGroup.isDefault)
-                .help("Delete cleanup group")
-                .accessibilityLabel("Delete cleanup group")
-                .accessibilityIdentifier("settings.cleanupGroups.deleteGroupButton")
+            .labelsHidden()
+            .lineLimit(1)
+            .frame(minWidth: 100, maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("settings.cleanupGroups.picker")
+            Button {
+                let group = appState.createCleanupGroup(named: uniqueCleanupGroupName())
+                selectedCleanupGroupID = group.id
+            } label: {
+                Image(systemName: "plus")
             }
-            .buttonStyle(.borderless)
+            .help("Add cleanup group")
+            .accessibilityLabel("Add cleanup group")
+            .accessibilityIdentifier("settings.cleanupGroups.addGroupButton")
 
-            Text("Default handles apps that are not assigned to another group.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                moveSelectedCleanupGroup(delta: -1)
+            } label: {
+                Image(systemName: "chevron.up")
+            }
+            .disabled(!canMoveSelectedCleanupGroup(delta: -1))
+            .help("Move group up")
+            .accessibilityLabel("Move group up")
+            .accessibilityIdentifier("settings.cleanupGroups.moveUpButton")
+
+            Button {
+                moveSelectedCleanupGroup(delta: 1)
+            } label: {
+                Image(systemName: "chevron.down")
+            }
+            .disabled(!canMoveSelectedCleanupGroup(delta: 1))
+            .help("Move group down")
+            .accessibilityLabel("Move group down")
+            .accessibilityIdentifier("settings.cleanupGroups.moveDownButton")
+
+            Button(role: .destructive) {
+                guard appState.deleteCleanupGroup(id: selectedCleanupGroupID) else { return }
+                selectedCleanupGroupID = CleanupGroup.defaultGroupID
+            } label: {
+                Image(systemName: "trash")
+            }
+            .disabled(selectedCleanupGroup.isDefault)
+            .help("Delete cleanup group")
+            .accessibilityLabel("Delete cleanup group")
+            .accessibilityIdentifier("settings.cleanupGroups.deleteGroupButton")
         }
-        .frame(width: 218, alignment: .topLeading)
-    }
-
-    private func cleanupGroupListRow(_ group: CleanupGroup) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: group.isDefault ? "tray" : "rectangle.stack")
-                .foregroundStyle(group.id == selectedCleanupGroupID ? Color.accentColor : Color.secondary)
-                .frame(width: 18)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(group.name)
-                    .font(.callout.weight(group.id == selectedCleanupGroupID ? .semibold : .regular))
-                    .lineLimit(1)
-                Text(cleanupGroupSummary(group))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 7)
-        .background {
-            if group.id == selectedCleanupGroupID {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.16))
-            }
-        }
+        .buttonStyle(.borderless)
     }
 
     private var cleanupGroupDetail: some View {
@@ -1067,8 +1057,6 @@ struct SettingsView: View {
             }
 
             cleanupGroupAppMembership(selectedCleanupGroup)
-
-            Divider()
 
             vocabularySettings(isCleanupEnabled: selectedCleanupGroup.processingMode.usesCleanupProvider)
         }
@@ -1409,7 +1397,8 @@ struct SettingsView: View {
 
     private func cleanupGroupSummary(_ group: CleanupGroup) -> String {
         let mode = group.processingMode == .raw ? "Raw" : group.cleanupProviderID.displayName
-        let appCount = group.isDefault ? "unassigned apps" : "\(group.appMatchers.count) apps"
+        if group.isDefault { return mode }
+        let appCount = group.appMatchers.count == 1 ? "1 app" : "\(group.appMatchers.count) apps"
         return "\(mode) · \(appCount)"
     }
 
@@ -2253,10 +2242,40 @@ struct SettingsView: View {
 
     private var pasteSettings: some View {
         Form {
-            Toggle("Keep final text on clipboard", isOn: $appState.keepOnClipboard)
-                .accessibilityIdentifier("settings.keepClipboardToggle")
+            Section("Clipboard") {
+                Toggle("Keep final text on clipboard", isOn: $appState.keepOnClipboard)
+                    .accessibilityIdentifier("settings.keepClipboardToggle")
+            }
+            Section("Paste routing") {
+                LabeledContent("Destination", value: appState.asyncPasteEnabled ? "Starting app" : "Active app")
+                LabeledContent("Queue", value: appState.queuedPasteEnabled ? appState.queuedPasteMode.displayName : "Off")
+                LabeledContent("Background paste", value: appState.experimentalSkyLightPasteEnabled ? "On" : "Off")
+                HStack {
+                    Text("Change routing and queue behavior")
+                    Spacer()
+                    Button("Experimental", systemImage: "chevron.right") {
+                        if showsTabStrip {
+                            selectedTab = .experimental
+                        } else {
+                            FoilAppSection.request(.experimental)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.paste.openExperimental")
+                }
+            }
+            Label(pasteExplanation, systemImage: "doc.on.clipboard")
+                .foregroundStyle(FoilTheme.deepTeal)
         }
         .formStyle(.grouped)
+    }
+
+    private var pasteExplanation: String {
+        if appState.queuedPasteEnabled {
+            return "Transcripts wait in the Foil menu until you paste them."
+        }
+        return appState.asyncPasteEnabled
+            ? "Start in Notes, switch to Mail, and Foil returns to Notes to paste."
+            : "Start in Notes, switch to Mail, and Foil pastes in Mail if it’s active when transcription finishes."
     }
 
     private var privacySettings: some View {
@@ -2427,9 +2446,6 @@ struct SettingsView: View {
     private var experimentalSettings: some View {
         Form {
             Section("Paste Routing") {
-                Text(ExperimentalCopy.pasteRoutingPurpose)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 Toggle(ExperimentalCopy.pasteTargetTitle, isOn: $appState.asyncPasteEnabled)
                     .accessibilityIdentifier("settings.asyncPasteToggle")
                 Text(appState.asyncPasteEnabled ? ExperimentalCopy.pasteTargetOnDescription : ExperimentalCopy.pasteTargetOffDescription)
@@ -2468,6 +2484,8 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Label(pasteExplanation, systemImage: "doc.on.clipboard")
+                .foregroundStyle(FoilTheme.deepTeal)
             #if DEBUG
             Section("Debug") {
                 Toggle("Mock transcription", isOn: $appState.mockTranscriptionEnabled)

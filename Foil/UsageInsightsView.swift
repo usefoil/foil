@@ -73,7 +73,7 @@ struct UsageInsightsView: View {
             Spacer()
         }
         .padding(12)
-        .background(Color.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(FoilTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(FoilTheme.separator, lineWidth: 1)
@@ -105,7 +105,7 @@ struct UsageInsightsView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.74), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(FoilTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(FoilTheme.separator, lineWidth: 1)
@@ -134,7 +134,7 @@ struct UsageInsightsView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.78), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(FoilTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(FoilTheme.separator, lineWidth: 1)
@@ -168,7 +168,7 @@ struct UsageInsightsView: View {
             }
         }
         .padding(16)
-        .background(Color.white.opacity(0.74), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(FoilTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(FoilTheme.separator, lineWidth: 1)
@@ -200,7 +200,7 @@ struct UsageInsightsView: View {
             }
         }
         .padding(16)
-        .background(Color.white.opacity(0.74), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(FoilTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(FoilTheme.separator, lineWidth: 1)

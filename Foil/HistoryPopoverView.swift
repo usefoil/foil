@@ -228,7 +228,6 @@ struct HistoryPopoverView: View {
             .background(Color(nsColor: .windowBackgroundColor))
             .foregroundStyle(.primary)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .preferredColorScheme(.light)
         }
 
         private func field<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

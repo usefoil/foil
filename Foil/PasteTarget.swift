@@ -32,6 +32,18 @@ struct PasteTarget: CustomStringConvertible {
     /// A target is valid when it refers to a real process.
     var isValid: Bool { pid > 0 }
 
+    /// A menu dismissal must never redirect Paste Again to Foil or to
+    /// another window. Some apps expose only a process through Accessibility.
+    func matchesFrontmostWindow(_ current: PasteTarget?) -> Bool {
+        guard isValid, pid != getpid(), let current, current.pid == pid else { return false }
+        if let windowID { return current.windowID == windowID }
+        if let windowElement {
+            guard let other = current.windowElement else { return false }
+            return CFEqual(windowElement, other)
+        }
+        return current.windowID == nil && current.windowElement == nil
+    }
+
     var cleanupAppContext: CleanupAppContext {
         CleanupAppContext(
             displayName: appName,

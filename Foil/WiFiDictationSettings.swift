@@ -25,12 +25,35 @@ struct WiFiDictationSettings: View {
         server.invite()
     }
 
+    private var sharingTitle: String {
+        if server.isRunning { return "Sharing over Wi-Fi" }
+        if server.sharingRequested { return server.status }
+        return appState.wifiModel == nil ? "Local model required" : "Sharing is off"
+    }
+
     var body: some View {
-        Form {
-            Section("iPhone Dictation") {
-                if firstPhone && server.inviteID == nil {
-                    Text("Use this Mac to transcribe speech from your iPhone over the same Wi-Fi.")
+        VStack(spacing: 0) {
+            if server.inviteID == nil {
+                StudioBanner(detail: "Use this Mac to transcribe speech from your iPhone over the same Wi-Fi.") {
+                    Text(sharingTitle)
+                        .accessibilityIdentifier("settings.wifi.sharingTitle")
+                } illustration: {
+                    HStack(spacing: 9) {
+                        Image(systemName: "iphone")
+                        Image(systemName: "wifi").font(.body).foregroundStyle(FoilTheme.warmYellow)
+                        Image(systemName: "laptopcomputer")
+                    }
+                    .font(.title)
                 }
+                .padding(.horizontal, 20)
+            }
+            sharingForm
+        }
+    }
+
+    private var sharingForm: some View {
+        Form {
+            Section {
                 if !firstPhone || server.sharingRequested || appState.wifiModel == nil {
                     Toggle("Allow iPhone connections", isOn: Binding(
                         get: { server.sharingRequested }, set: setSharing
@@ -64,7 +87,14 @@ struct WiFiDictationSettings: View {
                                 ? "settings.wifi.startPairing" : "settings.wifi.invite")
                     }
                 } else {
-                    Text("Open **Transcription** and start a local Whisper model.")
+                    HStack {
+                        Text("Start a local Whisper model to pair an iPhone.")
+                        Spacer()
+                        Button("Transcription", systemImage: "chevron.right") {
+                            FoilAppSection.request(.transcription)
+                        }
+                        .accessibilityIdentifier("settings.wifi.openTranscription")
+                    }
                 }
             }
 

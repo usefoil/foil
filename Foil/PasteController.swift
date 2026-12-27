@@ -1,6 +1,46 @@
 import AppKit
 import Foundation
 
+/// A nonactivating status panel can own keyboard focus while the editor
+/// remains frontmost. Snapshot the destination synchronously on click.
+@MainActor
+struct StudioPasteHandoff {
+    enum Action { case paste, copied, cancelled }
+
+    private let window: NSWindow?
+    private let currentTarget: () -> PasteTarget?
+    private let target: PasteTarget?
+    private let pasteboard: NSPasteboard
+    private let changeCount: Int
+
+    init(
+        window: NSWindow?,
+        dismissMenu: () -> Void,
+        currentTarget: @escaping () -> PasteTarget? = PasteTarget.captureCurrentTarget,
+        pasteboard: NSPasteboard = .general
+    ) {
+        self.window = window
+        self.currentTarget = currentTarget
+        self.pasteboard = pasteboard
+        changeCount = pasteboard.changeCount
+        target = currentTarget()
+        if window?.isVisible == true { dismissMenu() }
+    }
+
+    func prepare(text: String) async -> Action {
+        // Allow AppKit to return keyboard focus before posting command-V.
+        do { try await Task.sleep(for: .milliseconds(100)) }
+        catch { return .cancelled }
+        let current = currentTarget()
+        guard pasteboard.changeCount == changeCount else { return .cancelled }
+        if let window, !window.isVisible, target?.matchesFrontmostWindow(current) == true {
+            return .paste
+        }
+        pasteboard.clearContents()
+        return pasteboard.setString(text, forType: .string) ? .copied : .cancelled
+    }
+}
+
 // MARK: - Delegate protocol
 
 @MainActor

@@ -17,6 +17,15 @@ struct ReleaseNote: Equatable, Identifiable {
 enum ReleaseNotes {
     static let recent: [ReleaseNote] = [
         ReleaseNote(
+            title: "1.18.0",
+            date: "December 26, 2026",
+            highlights: [
+                "Open Foil in the menu bar to see your recording shortcut, start dictating, or reuse your latest transcript.",
+                "The redesigned Settings sidebar groups recording, transcription, and paste options and makes iPhone Dictation easier to find.",
+                "Paste Again now returns you to your editor so you can paste the same transcript again without losing your place."
+            ]
+        ),
+        ReleaseNote(
             title: "1.17.1",
             date: "December 24, 2026",
             highlights: [

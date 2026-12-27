@@ -1,3 +1,10 @@
+## [1.18.0](https://github.com/usefoil/foil/compare/v1.17.1...v1.18.0) (2026-12-26)
+
+- Open Foil in the menu bar to see your recording shortcut, start dictating, or reuse your latest transcript.
+- The redesigned Settings sidebar groups recording, transcription, and paste options and makes iPhone Dictation easier to find.
+- Paste Again now returns you to your editor so you can paste the same transcript again without losing your place.
+
+
 ## [1.17.1](https://github.com/usefoil/foil/compare/v1.17.0...v1.17.1) (2026-12-24)
 
 - Foil on your Mac can now transcribe up to 10 minutes of iPhone dictation at a time. Longer recordings require the upcoming iPhone beta update.
