@@ -1,3 +1,8 @@
+## [1.18.1](https://github.com/usefoil/foil/compare/v1.18.0...v1.18.1) (2026-12-26)
+
+- After you click Stop in the menu bar, Foil closes the menu so your words paste into the active editor automatically.
+
+
 ## [1.18.0](https://github.com/usefoil/foil/compare/v1.17.1...v1.18.0) (2026-12-26)
 
 - Open Foil in the menu bar to see your recording shortcut, start dictating, or reuse your latest transcript.
