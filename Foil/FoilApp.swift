@@ -5,7 +5,7 @@ import CryptoKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-// Only the status-item panel should close on Paste Again. NSApp.keyWindow
+// Only the status-item panel should close for a paste. NSApp.keyWindow
 // can be a different Foil window when the panel is nonactivating.
 private struct StudioWindowAnchor: NSViewRepresentable {
     let view: NSView
@@ -32,7 +32,6 @@ private struct StudioWindowAnchor: NSViewRepresentable {
 @main
 struct FoilApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @State private var studioAnchor = NSView()
     @Environment(\.openWindow) private var openWindow
 
     private var isUITesting: Bool {
@@ -48,7 +47,7 @@ struct FoilApp: App {
                 onRetry: { [weak appDelegate] in appDelegate?.retryLast() },
                 onRetryRecord: { [weak appDelegate] record in appDelegate?.retryRecord(record) },
                 onPasteLast: { [weak appDelegate] in
-                    appDelegate?.pasteLastFromStudio(window: studioAnchor.window)
+                    appDelegate?.pasteLastFromStudio()
                 },
                 onPasteText: { [weak appDelegate] text in appDelegate?.paste(text: text) },
                 onStartRecording: { [weak appDelegate] in appDelegate?.startRecordingFromControl() },
@@ -64,7 +63,7 @@ struct FoilApp: App {
                 onRetryRecordingInput: { [weak appDelegate] in appDelegate?.retryRecordingInput() },
                 onCopySetupReport: { [weak appDelegate] in appDelegate?.copySetupReportToClipboard() }
             )
-            .background(StudioWindowAnchor(view: studioAnchor))
+            .background(StudioWindowAnchor(view: appDelegate.studioAnchor))
         } label: {
             HStack(spacing: 3) {
                 Image(nsImage: FoilMenuMark.image)
@@ -399,6 +398,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var sparkleUpdater: SparkleUpdater!
     private var recordingController: RecordingController!
     private var transcriptionController: TranscriptionController!
+    fileprivate let studioAnchor = NSView()
     private var pasteController: PasteController!
     private var transcribingTimer: Timer?
     private var floatingStatusPanel: NSPanel?
@@ -1452,18 +1452,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         paste(text: text)
     }
 
-    func pasteLastFromStudio(window: NSWindow?) {
+    func pasteLastFromStudio() {
         guard let text = history.lastRecoverableText else { return }
-        let handoff = StudioPasteHandoff(window: window, dismissMenu: StudioWindowAnchor.dismissMenu)
+        let handoff = StudioPasteHandoff(window: studioAnchor.window, dismissMenu: StudioWindowAnchor.dismissMenu)
         Task { @MainActor in
-            switch await handoff.prepare(text: text) {
-            case .paste:
-                await pasteController.pasteDirectly(text: text)
-            case .copied:
-                recordPaste(.clipboardFallback)
-            case .cancelled:
-                appState.showError("Paste cancelled. Your transcript is still available in Studio.")
-            }
+            await pasteController.pasteDirectly(text: text, handoff: handoff)
         }
     }
 
@@ -2225,7 +2218,14 @@ extension AppDelegate: TranscriptionControllerDelegate {
                     appState.feedbackMessage = "Transcript queued"
                     appState.floatingStatusTransientVisible = true
                 } else {
-                    await pasteController.paste(text: text)
+                    let delivery = await pasteController.paste(text: text) {
+                        guard let window = studioAnchor.window, window.isVisible else { return nil }
+                        return StudioPasteHandoff(window: window, dismissMenu: StudioWindowAnchor.dismissMenu)
+                    }
+                    guard delivery != nil else {
+                        try? FileManager.default.removeItem(at: audioURL)
+                        return
+                    }
                 }
                 if cleanupFailed {
                     appState.feedbackMessage = "Cleanup failed; pasted the fallback transcript."

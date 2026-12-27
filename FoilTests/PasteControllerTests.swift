@@ -62,6 +62,50 @@ final class StudioPasteHandoffTests: XCTestCase {
         XCTAssertFalse(foil.matchesFrontmostWindow(foil))
     }
 
+    func testAutomaticPasteCopiesInsteadOfTypingIntoADifferentWindow() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let panel = TestPanel()
+        let controller = PasteController(textInserter: TextInserter(), appState: AppState())
+        let spy = PasteControllerDelegateSpy()
+        controller.delegate = spy
+
+        let delivery = await controller.paste(text: "dictation") {
+            StudioPasteHandoff(window: panel, dismissMenu: panel.dismissMenu, currentTarget: {
+                self.editor(window: panel.closed ? 13 : 12)
+            }, pasteboard: board)
+        }
+
+        XCTAssertTrue(panel.closed)
+        XCTAssertEqual(delivery, .clipboardFallback)
+        XCTAssertEqual(spy.pastes.map(\.delivery), [.clipboardFallback])
+        XCTAssertEqual(board.string(forType: .string), "dictation")
+    }
+
+    func testAutomaticPastePreservesNewCopyAndDoesNotReportSuccess() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let panel = TestPanel()
+        let state = AppState()
+        let controller = PasteController(textInserter: TextInserter(), appState: state)
+        let spy = PasteControllerDelegateSpy()
+        controller.delegate = spy
+
+        let delivery = await controller.paste(text: "dictation") {
+            StudioPasteHandoff(window: panel, dismissMenu: {
+                panel.dismissMenu()
+                board.clearContents()
+                board.setString("new copy", forType: .string)
+            }, currentTarget: { self.editor() }, pasteboard: board)
+        }
+
+        XCTAssertTrue(panel.closed)
+        XCTAssertNil(delivery)
+        XCTAssertTrue(spy.pastes.isEmpty)
+        XCTAssertEqual(board.string(forType: .string), "new copy")
+        XCTAssertEqual(state.feedbackMessage, "Paste cancelled. Your transcript is still available in Studio.")
+    }
+
     func testNewCopyDuringDismissalSurvives() async {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
