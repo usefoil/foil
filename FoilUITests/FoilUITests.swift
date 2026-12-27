@@ -903,12 +903,23 @@ final class FoilUITests: XCTestCase {
             XCTAssertTrue(shortcut.waitForExistence(timeout: 2), menu.debugDescription)
             XCTAssertTrue(menu.buttons["menu.lastResult.copyButton"].isHittable)
             XCTAssertTrue(menu.buttons["menu.lastResult.pasteAgainButton"].isHittable)
+            let quit = menu.buttons["menu.quitButton"]
+            XCTAssertTrue(quit.isHittable)
             if expand {
-                menu.buttons["menu.moreButton"].click()
+                let more = menu.buttons["menu.moreButton"]
+                let help = menu.buttons["menu.helpButton"]
+                more.click()
+                XCTAssertTrue(help.waitForExistence(timeout: 2), menu.debugDescription)
+                XCTAssertTrue(help.isHittable)
+                XCTAssertTrue(menu.buttons["menu.copySetupReportButton"].isHittable)
                 let testSetup = menu.buttons["menu.setup.test.action"]
                 XCTAssertTrue(testSetup.waitForExistence(timeout: 2))
                 XCTAssertTrue(testSetup.isHittable)
                 XCTAssertTrue(menu.buttons["menu.settingsButton"].isHittable)
+                XCTAssertTrue(quit.isHittable)
+                more.click()
+                XCTAssertTrue(help.waitForNonExistence(timeout: 2))
+                XCTAssertTrue(quit.isHittable)
             }
         }
 
@@ -919,6 +930,11 @@ final class FoilUITests: XCTestCase {
         app.popUpButtons["settings.recordingModePicker"].firstMatch.click()
         app.menuItems["Toggle"].firstMatch.click()
         checkMenu("Press Globe/Fn to talk")
+
+        statusItem.click()
+        XCTAssertTrue(menu.waitForExistence(timeout: 3))
+        menu.buttons["menu.quitButton"].click()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 4))
     }
 
     func testControlCenterShowsRecentSuccessfulTranscriptions() {
