@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 /// A nonactivating status panel can own keyboard focus while the editor
-/// remains frontmost. Snapshot the destination synchronously on click.
+/// remains frontmost. Snapshot the destination immediately before dismissing the menu.
 @MainActor
 struct StudioPasteHandoff {
     enum Action { case paste, copied, cancelled }
@@ -131,39 +131,47 @@ final class PasteController {
     /// otherwise falls back to a direct insert into the current app.
     /// Notifies the delegate on completion.
     @discardableResult
-    func paste(text: String) async -> PasteDelivery {
+    func paste(
+        text: String,
+        studioHandoff: () -> StudioPasteHandoff? = { nil }
+    ) async -> PasteDelivery? {
         let asyncOn = appState.asyncPasteEnabled
-        let target = pendingTarget
-        pendingTarget = nil
-        pendingRecordingStartTime = nil
+        let target = consumePendingContext().target
         DiagnosticLog.write("PasteController.paste: asyncOn=\(asyncOn) target=\(String(describing: target))")
 
-        let delivery: PasteDelivery
         if asyncOn, let target {
             DiagnosticLog.write("ASYNC PATH: pasting into \(target.appName) pid=\(target.pid)")
-            if let queued = await pasteQueue.enqueue(
+            if let delivery = await pasteQueue.enqueue(
                 text: text,
                 target: target,
                 keepOnClipboard: appState.keepOnClipboard
             ) {
-                delivery = queued
-            } else {
-                // Queue returned nil (invalid target) — fall back to direct insert
-                delivery = await textInserter.insert(text: text, keepOnClipboard: appState.keepOnClipboard)
+                delegate?.pasteController(self, didPaste: text, delivery: delivery)
+                return delivery
             }
-        } else {
-            DiagnosticLog.write("SYNC PATH: pasting into current app")
-            delivery = await textInserter.insert(text: text, keepOnClipboard: appState.keepOnClipboard)
         }
 
-        delegate?.pasteController(self, didPaste: text, delivery: delivery)
-        return delivery
+        // Current-app mode follows the editor active at completion. Only relinquish
+        // Studio's keyboard focus when we are about to send Command-V there.
+        DiagnosticLog.write("SYNC PATH: pasting into current app")
+        return await pasteDirectly(text: text, handoff: studioHandoff())
     }
 
-    /// Always inserts directly into the current app, regardless of async settings.
-    /// Used for pasteLastSuccess, history pastes, and retry paths.
+    /// A cancelled handoff preserves a newer copy and must not report a delivery.
     @discardableResult
-    func pasteDirectly(text: String) async -> PasteDelivery {
+    func pasteDirectly(text: String, handoff: StudioPasteHandoff? = nil) async -> PasteDelivery? {
+        if let handoff {
+            switch await handoff.prepare(text: text) {
+            case .paste:
+                break
+            case .copied:
+                delegate?.pasteController(self, didPaste: text, delivery: .clipboardFallback)
+                return .clipboardFallback
+            case .cancelled:
+                appState.showError("Paste cancelled. Your transcript is still available in Studio.")
+                return nil
+            }
+        }
         let delivery = await textInserter.insert(text: text, keepOnClipboard: appState.keepOnClipboard)
         delegate?.pasteController(self, didPaste: text, delivery: delivery)
         return delivery
