@@ -496,7 +496,7 @@ final class FoilUITests: XCTestCase {
         func assertChoices(selected: String) {
             let choices = [
                 ("ink", "Ink"), ("brushed", "Brushed Aluminum"),
-                ("folded", "Folded Foil"), ("chrome", "Black Chrome")
+                ("folded", "Folded Foil"), ("chrome", "Black Chrome"), ("system", "System")
             ]
             for (id, name) in choices {
                 let choice = app.buttons["settings.theme.\(id)"]

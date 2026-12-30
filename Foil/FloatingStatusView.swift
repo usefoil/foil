@@ -62,7 +62,7 @@ struct LiveAudioSignifierView: View {
         case .starting, .processing:
             ProgressView()
                 .controlSize(.small)
-                .tint(palette.headerText)
+                .tint(palette.headerTint)
         case .clipboard:
             Image(systemName: "clipboard")
         case .unverified:
@@ -259,7 +259,7 @@ struct FloatingStatusView: View {
                 if showsProgress {
                     ProgressView()
                         .controlSize(.small)
-                        .tint(palette.headerText)
+                        .tint(palette.headerTint)
                         .accessibilityLabel("Transcribing")
                         .accessibilityIdentifier("liveFeedback.progress")
                 }

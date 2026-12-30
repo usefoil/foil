@@ -152,7 +152,7 @@ struct ManagedLocalSetupView: View {
                 .accessibilityIdentifier("managedLocal.statusDetail")
             if let progress = status.progress {
                 ProgressView(value: progress)
-                    .tint(palette.text)
+                    .tint(palette.controlTint)
                     .accessibilityLabel("Model download progress")
                     .accessibilityValue(status.detail)
                     .accessibilityIdentifier("managedLocal.downloadProgress")

@@ -66,7 +66,7 @@ struct UsageInsightsView: View {
         HStack(spacing: 14) {
             Toggle("Usage metrics", isOn: usageMetricsBinding)
                 .toggleStyle(.switch)
-                .tint(palette.text)
+                .tint(palette.controlTint)
                 .accessibilityIdentifier("usageInsights.metricsToggle")
 
             Button("Delete Usage Metrics", role: .destructive, action: deleteUsageMetrics)
@@ -145,7 +145,7 @@ struct UsageInsightsView: View {
                             .frame(width: 76, alignment: .leading)
                             .foregroundStyle(palette.secondary)
                         ProgressView(value: Double(bucket.wordCount), total: Double(maxTrendWords))
-                            .tint(palette.text)
+                            .tint(palette.controlTint)
                             .frame(maxWidth: .infinity)
                             .accessibilityLabel("Words relative to the busiest day")
                         Text("\(bucket.wordCount.formatted()) words")

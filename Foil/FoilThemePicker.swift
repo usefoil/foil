@@ -141,7 +141,9 @@ private struct FoilSwatch: View {
     let palette: FoilPalette
     var body: some View {
         ZStack {
-            if palette.finish == .ink {
+            if palette.finish == .system {
+                palette.controlTint
+            } else if palette.finish == .ink {
                 LinearGradient(stops: [
                     .init(color: palette.paper, location: 0.49),
                     .init(color: palette.text, location: 0.5)

@@ -225,7 +225,7 @@ struct SettingsView: View {
 
             selectedSettingsPane
                 .scrollContentBackground(.hidden)
-                .tint(palette.text)
+                .tint(palette.controlTint)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             if showsTabStrip {

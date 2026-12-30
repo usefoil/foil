@@ -79,7 +79,7 @@ struct GeneralSettingsPane: View {
             }
         }
         .foregroundStyle(palette.text)
-        .tint(palette.finish == .brushed && !palette.flat ? Color(white: 0.40) : palette.text)
+        .tint(palette.finish == .brushed && !palette.flat ? Color(white: 0.40) : palette.controlTint)
         .toggleStyle(.switch)
         .background(palette.paper)
     }
