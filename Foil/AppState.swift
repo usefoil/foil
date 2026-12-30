@@ -393,6 +393,7 @@ final class AppState {
 
     private let localCorrectionStore: LocalCorrectionStore
     @ObservationIgnored private var vocabularyCorrectionCoordinator: VocabularyCorrectionCoordinator?
+    let theme: FoilThemePreference
     private let preferenceDefaults: UserDefaults
     private let agentAccessDefaults: UserDefaults
     var localCorrectionStorageFile: URL { localCorrectionStore.fileURL }
@@ -2160,6 +2161,17 @@ final class AppState {
         return hasRetryableFailure ? .retry : nil
     }
 
+    #if DEBUG
+    /// Offscreen renders must never run migrations, read the user's catalog or start services.
+    init(snapshotRoot: URL, snapshotDefaults: UserDefaults) {
+        theme = FoilThemePreference(defaults: snapshotDefaults)
+        preferenceDefaults = snapshotDefaults
+        agentAccessDefaults = snapshotDefaults
+        wifiDictation = WiFiDictationServer()
+        localCorrectionStore = LocalCorrectionStore(fileURL: snapshotRoot.appendingPathComponent(LocalCorrectionStore.fileName))
+    }
+    #endif
+
     init(
         managedModelRoot: URL? = nil,
         managedModelStore: ManagedLocalModelStore? = nil,
@@ -2180,6 +2192,7 @@ final class AppState {
             .persistentDomain(forName: Self.defaultsDomainName)?["transcriptionProviderPreset"] as? String
         if ProcessInfo.processInfo.arguments.contains("--reset-defaults") {
             for key in [
+                FoilThemePreference.key,
                 "onboardingStep",
                 "soundEffectsEnabled",
                 "recordingEndSoundCue",
@@ -2233,6 +2246,7 @@ final class AppState {
             persistedPresetRawValue = nil
         }
 
+        theme = FoilThemePreference(defaults: defaults)
         let storedProviderChoices = defaults.persistentDomain(forName: Self.defaultsDomainName) ?? [:]
         wasProviderConfiguredAtLaunch = storedProviderChoices["transcriptionProviderPreset"] != nil
             || storedProviderChoices["transcriptionProvider"] != nil

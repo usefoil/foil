@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ApiKeySetupView: View {
+    @Environment(\.foilPalette) private var palette
     var provider: TranscriptionProvider = .groq
     var onSaved: (() -> Void)?
     var validateApiKey: (String) async throws -> Void = { key in
@@ -17,18 +18,18 @@ struct ApiKeySetupView: View {
     var body: some View {
         FoilSetupSurface(width: 430, minHeight: 330) {
             VStack(alignment: .leading, spacing: 18) {
-                header
+                FoilSetupHeader(title: "\(AppBrand.name) Setup", detail: "\(provider.displayName) credentials")
 
                 FoilSetupPanel {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(provider.requiresAPIKey ? "Enter your \(provider.displayName) API key to enable speech-to-text." : "\(provider.displayName) can run without a real API key when your server allows it.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
 
                         Text(provider.id.credentialInstructions)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                         if let guide = provider.id.setupGuideURL {
                             Link("Provider setup and billing guidance", destination: guide)
                                 .font(.caption)
@@ -42,7 +43,7 @@ struct ApiKeySetupView: View {
                         if let errorMessage {
                             Label(errorMessage, systemImage: "exclamationmark.circle.fill")
                                 .font(.caption)
-                                .foregroundStyle(.red)
+                                .foregroundStyle(palette.warning)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityLabel("Error: \(errorMessage)")
                                 .accessibilityIdentifier("apiKeySetup.errorMessage")
@@ -51,7 +52,7 @@ struct ApiKeySetupView: View {
                         if saved {
                             Label("API key saved", systemImage: "checkmark.circle.fill")
                                 .font(.caption.weight(.medium))
-                                .foregroundStyle(FoilTheme.midTeal)
+                                .foregroundStyle(palette.success)
                                 .accessibilityLabel("API key is valid")
                                 .accessibilityIdentifier("apiKeySetup.validIndicator")
                         }
@@ -88,8 +89,7 @@ struct ApiKeySetupView: View {
                     } label: {
                         Label(isValidating ? "Checking..." : "Save & Test", systemImage: "checkmark.circle")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(FoilTheme.deepTeal)
+                    .buttonStyle(FoilPrimaryButtonStyle())
                     .disabled(apiKey.isEmpty || isValidating)
                     .accessibilityIdentifier("apiKeySetup.saveTestButton")
                 }
@@ -101,21 +101,6 @@ struct ApiKeySetupView: View {
             if let existing = KeychainHelper.readApiKey(for: provider.id) {
                 apiKey = existing
             }
-        }
-    }
-
-    private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            FoilCylinderMark(size: 38)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(AppBrand.name) Setup")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(FoilTheme.deepTeal)
-                Text("\(provider.displayName) credentials")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
         }
     }
 

@@ -5,6 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
+    @Environment(\.foilPalette) private var palette
     enum Tab: Hashable, CaseIterable {
         case general
         case agentAccess
@@ -213,7 +214,7 @@ struct SettingsView: View {
         VStack(spacing: 14) {
             if showsTabStrip {
                 settingsTabStrip
-            } else {
+            } else if selectedTab != .general {
                 Text(selectedTab.title)
                     .font(.largeTitle.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
@@ -224,7 +225,7 @@ struct SettingsView: View {
 
             selectedSettingsPane
                 .scrollContentBackground(.hidden)
-                .tint(FoilTheme.midTeal)
+                .tint(palette.text)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             if showsTabStrip {
@@ -237,6 +238,7 @@ struct SettingsView: View {
             width: usesFixedFrame ? 760 : nil,
             height: usesFixedFrame ? 452 : nil
         )
+        .background(palette.paper)
         .alert("Clear History?", isPresented: $isShowingClearHistoryConfirmation) {
             Button("Clear History", role: .destructive) {
                 history.clear()
@@ -265,18 +267,18 @@ struct SettingsView: View {
                 .padding(.vertical, 5)
                 .background {
                     if selectedTab == tab {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(Color.accentColor.opacity(0.18))
+                        FoilActionSurface(palette: palette)
+                            .clipShape(.rect(cornerRadius: 6))
                     }
                 }
-                .foregroundStyle(selectedTab == tab ? .primary : .secondary)
+                .foregroundStyle(selectedTab == tab ? palette.actionText : palette.secondary)
                 .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .accessibilityIdentifier(tab.accessibilityIdentifier)
                 .accessibilityValue(selectedTab == tab ? "Selected" : "")
             }
         }
         .padding(4)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     @ViewBuilder
@@ -325,7 +327,7 @@ struct SettingsView: View {
                         .font(.headline)
                     Text(agentAccessStatusExplanation)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("settings.agentAccess.statusExplanation")
                 }
@@ -334,7 +336,7 @@ struct SettingsView: View {
                 if let message = appState.agentAccessErrorMessage {
                     Text(message)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(palette.warning)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("settings.agentAccess.error")
 
@@ -346,7 +348,7 @@ struct SettingsView: View {
                     } else {
                         Text("The service is unavailable. Restart Foil after updating or repairing the app.")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("settings.agentAccess.unavailableHelp")
                     }
@@ -372,11 +374,11 @@ struct SettingsView: View {
                 }
                 .disabled(appState.agentAccessBootstrapCommand.isEmpty)
                 Text("These buttons copy a starter for your agent. Repository discovery happens in that agent's conversation; Foil receives only the selected Vocabulary changes.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.secondary)
 
                 Text("Once the service is running, paste this prompt into a local agent task and add your Vocabulary request. Running means Foil is ready to accept a connection; it does not mean an agent is connected.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -384,7 +386,7 @@ struct SettingsView: View {
                 LabeledContent("Vocabulary reads", value: appState.agentAccessEnabled ? "Allowed while running" : "Off")
                 Text("Pair an agent to let it edit Vocabulary only for the exact apps in a Cleanup Group. The grant lasts up to one hour, ends when Foil closes or Agent Access is turned off, and can be revoked here.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                 TextField("Agent name", text: $pairedAgentName)
                     .accessibilityIdentifier("settings.agentAccess.agentName")
                 Picker("Apps for Vocabulary edits", selection: $selectedAgentGrantGroupID) {
@@ -397,7 +399,7 @@ struct SettingsView: View {
                 Toggle("Allow adding preferred spellings", isOn: $allowAgentPreferredTerms)
                     .accessibilityIdentifier("settings.agentAccess.allowPreferredTerms")
                 Text("Corrections and their matching policies are included. Preferred spellings require the additional permission above.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.secondary)
                 Button("Pair agent and copy editing prompt") {
                     if let prompt = appState.pairAgentForVocabularyEdits(
                         name: pairedAgentName, groupID: selectedAgentGrantGroupID, allowPreferredTerms: allowAgentPreferredTerms
@@ -410,7 +412,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.agentAccess.pairAgent")
                 if pairableAgentGroups.isEmpty {
                     Text("Create a Cleanup Group with exact app paths before granting scoped edits.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(palette.secondary)
                 }
                 ForEach(appState.agentAccessGrants) { grant in
                     VStack(alignment: .leading, spacing: 6) {
@@ -418,11 +420,11 @@ struct SettingsView: View {
                             VStack(alignment: .leading) {
                                 Text(grant.name)
                                 Text(grant.allowsPreferredTerms == true ? "Corrections and preferred spellings" : "Corrections only")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(palette.secondary)
                                 Text(grant.appPaths.joined(separator: ", "))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(palette.secondary)
                                 Text(grant.isRevoked ? "Inactive" : grant.expiresAt <= Date() ? "Expired" : "Expires \(grant.expiresAt.formatted(date: .abbreviated, time: .shortened))")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(palette.secondary)
                             }
                             Spacer()
                             if !grant.isRevoked && grant.expiresAt > Date() {
@@ -433,15 +435,15 @@ struct SettingsView: View {
                         ForEach(Array(appState.agentAccessGrantUses.filter { $0.grantID == grant.id }.prefix(5))) { use in
                             Text(agentGrantActivityLabel(use))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(palette.secondary)
                         }
                     }
                 }
                 if let message = appState.agentAccessGrantErrorMessage {
-                    Text(message).font(.caption).foregroundStyle(.red)
+                    Text(message).font(.caption).foregroundStyle(palette.warning)
                 }
                 Text("App routing and global changes still require a separate Foil review. Current dictation text is not available to agents.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.secondary)
             }
 
             Section("Vocabulary approvals") {
@@ -465,22 +467,22 @@ struct SettingsView: View {
 
                 Text("Review correction proposals, Vocabulary settings, and app-scope requests in one place. Scoped edits made under a paired grant appear in the activity above.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
 
                 if let message = appState.agentAccessBatchErrorMessage {
-                    Text(message).font(.caption).foregroundStyle(.red)
+                    Text(message).font(.caption).foregroundStyle(palette.warning)
                 }
                 if let message = appState.agentAccessProposalInboxErrorMessage {
                     Text(message)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(palette.warning)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("settings.agentAccess.proposalError")
                 }
                 if let message = appState.agentAccessActionErrorMessage {
                     Text(message)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(palette.warning)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("settings.agentAccess.actionError")
                 }
@@ -489,7 +491,7 @@ struct SettingsView: View {
             Section("Privacy") {
                 Text("While enabled, local processes running as your macOS user can read allowed Vocabulary fields and submit requests for review. A process with a paired grant can edit Vocabulary in its selected app group until the grant expires or is revoked. History, transcripts, audio, credentials, provider settings, source apps, and project files are not exposed.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("settings.agentAccess.disclosure")
             }
@@ -555,7 +557,7 @@ struct SettingsView: View {
         switch appState.agentAccessPresentationState {
         case .off:
             Label("Off", systemImage: "circle.slash")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .accessibilityIdentifier("settings.agentAccess.status")
                 .accessibilityValue("off")
         case .starting:
@@ -569,12 +571,12 @@ struct SettingsView: View {
             }
         case .running:
             Label("Running", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(palette.success)
                 .accessibilityIdentifier("settings.agentAccess.status")
                 .accessibilityValue("running")
         case .error:
             Label("Could not start", systemImage: "xmark.circle.fill")
-                .foregroundStyle(.red)
+                .foregroundStyle(palette.warning)
                 .accessibilityIdentifier("settings.agentAccess.status")
                 .accessibilityValue("error")
         }
@@ -596,57 +598,34 @@ struct SettingsView: View {
     }
 
     private var generalSettings: some View {
-        Form {
-            Section("About") {
-                HStack {
-                    Text("Version")
-                    Spacer()
-                    Text(AppBrand.succinctVersionDisplay)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
-                .accessibilityIdentifier("settings.general.versionRow")
-            }
-
-            Toggle("Launch at Login", isOn: Binding(
+        GeneralSettingsPane(
+            appState: appState,
+            launchAtLogin: Binding(
                 get: { launchAtLoginManager.isEnabled },
                 set: { launchAtLoginManager.setEnabled($0) }
-            ))
-            .accessibilityIdentifier("settings.launchAtLoginToggle")
-            Toggle("Show Notifications", isOn: $notificationsEnabled)
-                .accessibilityIdentifier("settings.notificationsToggle")
-                .onChange(of: notificationsEnabled) { _, enabled in
-                    UserDefaults.standard.set(enabled, forKey: "notificationsEnabled")
-                    if enabled {
-                        Task {
-                            let granted = await NotificationManager.shared.requestAuthorization()
-                            if !granted {
-                                notificationsEnabled = false
-                                UserDefaults.standard.set(false, forKey: "notificationsEnabled")
-                            }
-                        }
+            ),
+            notifications: $notificationsEnabled,
+            automaticUpdates: Binding(
+                get: { sparkleUpdater.automaticallyChecksForUpdates },
+                set: { sparkleUpdater.automaticallyChecksForUpdates = $0 }
+            ),
+            canCheckForUpdates: sparkleUpdater.canCheckForUpdates,
+            checkForUpdates: sparkleUpdater.checkForUpdates,
+            version: AppBrand.succinctVersionDisplay,
+            showsTitle: !showsTabStrip
+        )
+        .onChange(of: notificationsEnabled) { _, enabled in
+            UserDefaults.standard.set(enabled, forKey: "notificationsEnabled")
+            if enabled {
+                Task {
+                    let granted = await NotificationManager.shared.requestAuthorization()
+                    if !granted {
+                        notificationsEnabled = false
+                        UserDefaults.standard.set(false, forKey: "notificationsEnabled")
                     }
                 }
-            Toggle("Sound effects", isOn: $appState.soundEffectsEnabled)
-                .accessibilityIdentifier("settings.soundEffectsToggle")
-            Toggle("Show detailed recording status", isOn: $appState.showFloatingStatus)
-                .accessibilityIdentifier("settings.floatingStatusToggle")
-            Toggle("Show indicator while idle", isOn: $appState.showIdleIndicator)
-                .accessibilityIdentifier("settings.idleIndicatorToggle")
-            Text("A recording indicator appears while you speak and while your transcript is processed. Errors and manual-paste instructions remain visible until dismissed.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Section("Updates") {
-                Toggle("Automatically check for updates", isOn: Binding(
-                    get: { sparkleUpdater.automaticallyChecksForUpdates },
-                    set: { sparkleUpdater.automaticallyChecksForUpdates = $0 }
-                ))
-
-                checkForUpdatesButton(accessibilityIdentifier: "settings.general.checkForUpdatesButton")
             }
         }
-        .formStyle(.grouped)
     }
 
     private var recordingBanner: some View {
@@ -659,7 +638,7 @@ struct SettingsView: View {
             HStack(spacing: 4) {
                 ForEach(heights.indices, id: \.self) { index in
                     Capsule()
-                        .fill(index == 15 ? FoilTheme.warmYellow : Color.white.opacity(0.34))
+                        .fill(index == 15 ? palette.headerText : palette.headerText.opacity(0.34))
                         .frame(width: 2, height: heights[index])
                 }
             }
@@ -736,7 +715,7 @@ struct SettingsView: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                 }
                 .font(.caption)
-                .foregroundStyle(.orange)
+                .foregroundStyle(palette.warning)
                 .accessibilityIdentifier("settings.noMicrophoneDetected")
             } else if missingSelection {
                 Label {
@@ -746,7 +725,7 @@ struct SettingsView: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                 }
                 .font(.caption)
-                .foregroundStyle(.orange)
+                .foregroundStyle(palette.warning)
                 .accessibilityIdentifier("settings.selectedInputUnavailable")
             }
 
@@ -762,7 +741,7 @@ struct SettingsView: View {
                     Image(systemName: "checkmark.circle.fill")
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .accessibilityIdentifier("settings.automaticBluetoothFallback")
             } else if let inputDevice = input.effectiveDevice, inputDevice.transport.isBluetooth {
                 Label {
@@ -772,13 +751,13 @@ struct SettingsView: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                 }
                 .font(.caption)
-                .foregroundStyle(.orange)
+                .foregroundStyle(palette.warning)
                 .accessibilityIdentifier("settings.bluetoothInputWarning")
             }
 
             if let failure = appState.recordingInputFailure {
                 Text(failure.message)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(palette.warning)
                     .accessibilityIdentifier("settings.recordingInputFailure")
                 if failure.builtInMicrophone != nil {
                     Button("Use Mac Microphone") { appState.useBuiltInMicrophoneAfterFailure() }
@@ -813,7 +792,7 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.pauseBrowserMediaToggle")
                 Text("Off by default. When enabled, Foil attempts to pause playing Chrome and Chromium tabs while recording. Other apps and system audio are not controlled.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
             }
             DisclosureGroup("Audio format & playback") {
                 Picker("Audio format", selection: $appState.selectedAudioFormat) {
@@ -852,7 +831,7 @@ struct SettingsView: View {
 
             Text(providerPrivacySummary)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("settings.providerPrivacySummary")
 
@@ -860,7 +839,7 @@ struct SettingsView: View {
                 Section("Managed local service") {
                     LabeledContent("App build") {
                         Text(AppBrand.versionDisplay)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                             .textSelection(.enabled)
                     }
                     ManagedLocalSetupView(appState: appState)
@@ -869,14 +848,14 @@ struct SettingsView: View {
                 Section("Local Server") {
                     LabeledContent("App build") {
                         Text(AppBrand.versionDisplay)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                             .textSelection(.enabled)
                             .accessibilityIdentifier("settings.localWhisperBuildIdentity")
                     }
                     providerConnectionTestRow
                     Text(providerConnectionHelp)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("settings.providerConnectionHelp")
                 }
@@ -904,7 +883,7 @@ struct SettingsView: View {
                         providerConnectionTestRow
                         Text(providerConnectionHelp)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("settings.providerConnectionHelp")
                     }
@@ -915,7 +894,7 @@ struct SettingsView: View {
                 if appState.effectiveTranscriptionMode == .managedLocal {
                     Text("Foil manages the verified model and local service above. Speech language remains available for transcription hints; changing it does not silently switch models.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                 } else if appState.selectedTranscriptionProviderPresetID == .groq {
                     Picker("Whisper model", selection: $appState.selectedModel) {
                         Text("Large V3 Turbo").tag("whisper-large-v3-turbo")
@@ -926,7 +905,7 @@ struct SettingsView: View {
                     LabeledContent("Model", value: "whisper-1")
                     Text("Audio is sent to OpenAI's cloud transcription endpoint using your OpenAI API key.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("settings.openAIProviderHelp")
                 } else if appState.effectiveTranscriptionMode == .externalLocal {
@@ -934,7 +913,7 @@ struct SettingsView: View {
                     LabeledContent("Model", value: "whisper-1")
                     Text("Advanced external mode: install whisper.cpp, download a model, then start whisper-server on 127.0.0.1:8080 with --inference-path /v1/audio/transcriptions. Foil cannot verify which model this server loaded.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("settings.localProviderHelp")
                     localWhisperSetupHelper
@@ -945,7 +924,7 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings.customTranscriptionModel")
                     Text("API key is optional for custom OpenAI-compatible transcription servers.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("settings.customProviderHelp")
                 }
@@ -1079,7 +1058,7 @@ struct SettingsView: View {
 
             Text(group.isDefault ? "Applies when the recording app is not assigned to another group." : "Applies when one of this group's apps is the recording target.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -1097,7 +1076,7 @@ struct SettingsView: View {
 
             Text(group.processingMode.activeModeDescription)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("settings.cleanupGroups.modeDescription")
         }
@@ -1141,7 +1120,7 @@ struct SettingsView: View {
             case .none:
                 Text("This group will paste raw transcripts until a cleanup provider is selected.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("settings.cleanupGroups.noProviderHelp")
             }
@@ -1195,7 +1174,7 @@ struct SettingsView: View {
             if group.isDefault {
                 Text("Unassigned apps use this group automatically.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .accessibilityIdentifier("settings.cleanupGroups.defaultAppsHelp")
                 if !group.appMatchers.isEmpty {
                     cleanupGroupAssignedApps(group)
@@ -1213,7 +1192,7 @@ struct SettingsView: View {
         if group.appMatchers.isEmpty {
             Text("No apps assigned.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .accessibilityIdentifier("settings.cleanupGroups.emptyApps")
         } else {
             VStack(alignment: .leading, spacing: 6) {
@@ -1225,7 +1204,7 @@ struct SettingsView: View {
                                 .lineLimit(1)
                             Text(appMatcherDetail(matcher))
                                 .font(.caption2)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(palette.secondary)
                                 .lineLimit(2)
                         }
                         Spacer()
@@ -1250,12 +1229,12 @@ struct SettingsView: View {
         return VStack(alignment: .leading, spacing: 6) {
             Text("Recently used apps")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
 
             if recentAppCandidates.isEmpty {
                 Text("No recent apps yet.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .accessibilityIdentifier("settings.cleanupGroups.emptyRecentApps")
             } else {
                 ScrollView {
@@ -1282,12 +1261,12 @@ struct SettingsView: View {
         return VStack(alignment: .leading, spacing: 6) {
             Text("Other running apps")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
 
             if candidates.isEmpty {
                 Text("No other running apps available.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
@@ -1318,7 +1297,7 @@ struct SettingsView: View {
                     .lineLimit(1)
                 Text(candidate.detail)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .lineLimit(2)
             }
             Spacer()
@@ -1584,7 +1563,7 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.vocabularySection")
                 Text(vocabularyHelpText(isCleanupEnabled: isCleanupEnabled))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("settings.vocabularyHelp")
             }
@@ -1593,13 +1572,13 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.localCorrectionsEnabled")
             Text("Runs phrase replacements before Cleanup. Match punctuation between words is optional for each multiword correction. Group rules override a global rule for the same phrase; a longer distinct phrase still wins. Use Exceptions to leave a global phrase unchanged in selected groups. Backtick code and http://, https://, or www. links are left alone.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("settings.localCorrectionsHelp")
             if let error = appState.localCorrectionPersistenceError {
                 Text(error)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(palette.warning)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("settings.localCorrectionsError")
             }
@@ -1662,7 +1641,7 @@ struct SettingsView: View {
             if appState.vocabularyCorrections.isEmpty {
                 Text("No corrections yet.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .accessibilityIdentifier("settings.vocabularyCorrectionsEmpty")
             } else {
                 VStack(alignment: .leading, spacing: 6) {
@@ -1676,14 +1655,14 @@ struct SettingsView: View {
                                     if let note = correction.note, !note.isEmpty {
                                         Text(note)
                                             .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(palette.secondary)
                                             .lineLimit(2)
                                     }
                                     let excludedGroups = suppressedGroupNames(for: correction)
                                     if !excludedGroups.isEmpty {
                                         Text("Off in: \(excludedGroups.joined(separator: ", "))")
                                             .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(palette.secondary)
                                     }
                                 }
                                 Spacer()
@@ -1781,12 +1760,12 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings.localCorrectionPreviewOutput")
                     Text("Revision \(appState.localCorrectionSnapshot.revision) · \(preview.replacementCount) replacement\(preview.replacementCount == 1 ? "" : "s")")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                         .accessibilityIdentifier("settings.localCorrectionPreviewSummary")
                     if preview.fallbackReason == .inputTooLarge {
                         Text("Local corrections are skipped above 64 KiB; the original text is kept intact.")
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(palette.warning)
                             .accessibilityIdentifier("settings.localCorrectionPreviewFallback")
                     }
                 }
@@ -1837,9 +1816,9 @@ struct SettingsView: View {
                     }
                 }
                 Text("One term per line. Save after editing. Preferred terms guide Cleanup; they do not replace text in Raw mode. Global terms also apply in each enabled group.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.secondary)
                 if let error = appState.vocabularyTermPersistenceError {
-                    Text(error).font(.caption).foregroundStyle(.red)
+                    Text(error).font(.caption).foregroundStyle(palette.warning)
                         .accessibilityIdentifier("settings.preferredTermsError")
                 }
             }
@@ -1992,13 +1971,13 @@ struct SettingsView: View {
 
             Text("\(selectedLocalWhisperSetupModel.languageScope). \(selectedLocalWhisperSetupModel.diskGuidance). \(selectedLocalWhisperSetupModel.performanceGuidance)")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("settings.localWhisperSetupModelGuidance")
 
             Text(selectedLocalWhisperSetupCommands.modelSelectionExplanation)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("settings.localWhisperSetupModelExplanation")
 
@@ -2069,7 +2048,7 @@ struct SettingsView: View {
 
             Text("After the one-time install commands below, Foil runs whisper-server in the background—no Terminal window is needed for everyday use. Foil stops the server when you quit.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("settings.localWhisperStartServerHelp")
         }
@@ -2089,7 +2068,7 @@ struct SettingsView: View {
         switch appState.localWhisperServerState {
         case .idle:
             Text("Not started from Foil")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .accessibilityIdentifier("settings.localWhisperServerStatus")
         case .starting(let modelName):
             ProgressView("Starting \(modelName)...")
@@ -2097,23 +2076,23 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.localWhisperServerStatus")
         case .running(let baseURL):
             Label("Running at \(baseURL)", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(palette.success)
                 .accessibilityIdentifier("settings.localWhisperServerStatus")
         case .alreadyRunning(let baseURL):
             Label("Already reachable at \(baseURL)", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(palette.success)
                 .accessibilityIdentifier("settings.localWhisperServerStatus")
         case .missingBinary(let path):
             Label("Missing whisper-server at \(path)", systemImage: "xmark.circle.fill")
-                .foregroundStyle(.red)
+                .foregroundStyle(palette.warning)
                 .accessibilityIdentifier("settings.localWhisperServerStatus")
         case .missingModel(let path):
             Label("Missing model at \(URL(fileURLWithPath: path).lastPathComponent)", systemImage: "xmark.circle.fill")
-                .foregroundStyle(.red)
+                .foregroundStyle(palette.warning)
                 .accessibilityIdentifier("settings.localWhisperServerStatus")
         case .failed(let message):
             Label(message, systemImage: "xmark.circle.fill")
-                .foregroundStyle(.red)
+                .foregroundStyle(palette.warning)
                 .accessibilityIdentifier("settings.localWhisperServerStatus")
         }
     }
@@ -2165,8 +2144,8 @@ struct SettingsView: View {
     }
 
     private var apiKeyStatusColor: Color {
-        if appState.hasApiKey { return .green }
-        return appState.selectedTranscriptionProvider.requiresAPIKey ? .orange : .secondary
+        if appState.hasApiKey { return palette.success }
+        return appState.selectedTranscriptionProvider.requiresAPIKey ? palette.warning : palette.secondary
     }
 
     private var providerConnectionTestRow: some View {
@@ -2188,7 +2167,7 @@ struct SettingsView: View {
         switch appState.providerConnectionTestState {
         case .idle:
             Text("Not tested")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .accessibilityIdentifier("settings.providerConnectionStatus")
         case .running:
             ProgressView("Testing...")
@@ -2196,15 +2175,15 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.providerConnectionStatus")
         case .succeeded(let message):
             Label(message, systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(palette.success)
                 .accessibilityIdentifier("settings.providerConnectionStatus")
         case .warning(let message):
             Label(message, systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(palette.warning)
                 .accessibilityIdentifier("settings.providerConnectionStatus")
         case .failed(let message):
             Label(message, systemImage: "xmark.circle.fill")
-                .foregroundStyle(.red)
+                .foregroundStyle(palette.warning)
                 .accessibilityIdentifier("settings.providerConnectionStatus")
         }
     }
@@ -2264,7 +2243,7 @@ struct SettingsView: View {
                 }
             }
             Label(pasteExplanation, systemImage: "doc.on.clipboard")
-                .foregroundStyle(FoilTheme.deepTeal)
+                .foregroundStyle(palette.text)
         }
         .formStyle(.grouped)
     }
@@ -2287,11 +2266,11 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.usageMetricsRetainedSessions")
                 Text("Usage metrics store local word counts, session counts, and app names for Insights. This control is separate from transcript history retention.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("settings.usageMetricsHelp")
                 Button("Delete Usage Metrics", action: deleteUsageMetrics)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(palette.warning)
                     .accessibilityIdentifier("settings.deleteUsageMetricsButton")
                     .disabled(usageMetricsSummary.totalSessions == 0)
             }
@@ -2306,17 +2285,17 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.historyRetentionPicker")
                 Text("Turning history off stops future storage. Existing records stay until you choose Clear History. The last result remains available to copy until Foil quits or you clear history.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                 if let error = history.preferencesError {
                     Label(error, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(FoilTheme.statusWarning)
+                        .foregroundStyle(palette.warning)
                         .accessibilityIdentifier("settings.historyPreferencesError")
                 }
                 LabeledContent("Stored records", value: "\(history.records.count)")
                 LabeledContent("Retained failed audio", value: "\(history.retainedFailedAudioCount)")
                 Text("History is stored locally on this Mac. Successful audio files are deleted after transcription. Failed audio may be retained in Application Support only so you can retry it.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
             }
 
             Section("Storage") {
@@ -2387,7 +2366,7 @@ struct SettingsView: View {
                     Text("Installed")
                     Spacer()
                     Text(AppBrand.succinctVersionDisplay)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("settings.whatsNew.versionText")
 
@@ -2404,7 +2383,7 @@ struct SettingsView: View {
                                     .font(.headline)
                                 Text(note.date)
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(palette.secondary)
                                 Spacer()
                             }
 
@@ -2450,13 +2429,13 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.asyncPasteToggle")
                 Text(appState.asyncPasteEnabled ? ExperimentalCopy.pasteTargetOnDescription : ExperimentalCopy.pasteTargetOffDescription)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                 Toggle(ExperimentalCopy.queuedPasteTitle, isOn: $appState.queuedPasteEnabled)
                     .accessibilityIdentifier("settings.queuedPasteToggle")
                     .onChange(of: appState.queuedPasteEnabled) { _, _ in onHotkeyChanged?() }
                 Text(ExperimentalCopy.queuedPasteDescription)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                 if appState.queuedPasteEnabled {
                     Picker("Queue mode", selection: $appState.queuedPasteMode) {
                         ForEach(QueuedPasteMode.allCases) { mode in
@@ -2467,13 +2446,13 @@ struct SettingsView: View {
 
                     Text("Delivery shortcut: \(appState.queuedPasteDeliveryShortcutLabel)")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                         .accessibilityIdentifier("settings.queuedPasteDeliveryShortcut")
 
                     if appState.queuedPasteDeliveryShortcutConflictsWithRecordingHotkey {
                         Label(ExperimentalCopy.queuedPasteShortcutConflict, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(palette.warning)
                             .accessibilityIdentifier("settings.queuedPasteDeliveryShortcutConflict")
                     }
                 }
@@ -2481,11 +2460,11 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.experimentalSkyLightPasteToggle")
                 Text(ExperimentalCopy.backgroundPasteDescription)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
             }
 
             Label(pasteExplanation, systemImage: "doc.on.clipboard")
-                .foregroundStyle(FoilTheme.deepTeal)
+                .foregroundStyle(palette.text)
             #if DEBUG
             Section("Debug") {
                 Toggle("Mock transcription", isOn: $appState.mockTranscriptionEnabled)

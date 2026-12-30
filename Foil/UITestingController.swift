@@ -1604,6 +1604,7 @@ final class UITestingController {
             onSimulateSuccess: { [weak self] in self?.simulateUITestTranscription(success: true) },
             onSimulateFailure: { [weak self] in self?.simulateUITestTranscription(success: false) }
         )
+        .foilAppearance(appState.theme)
         .accessibilityIdentifier("uiTest.controlCenter")
         .frame(width: 380, height: 560)
 
@@ -1642,6 +1643,7 @@ final class UITestingController {
             onCancelTranscription: onCancelTranscription,
             onPasteLast: onPasteLast
         )
+        .foilAppearance(appState.theme)
         .frame(width: 940, height: 640)
 
         let window = NSWindow(
@@ -1682,6 +1684,7 @@ final class UITestingController {
             canTransformHistoryTranscripts: historyTransformUITestAction != nil,
             showsHeader: true
         )
+        .foilAppearance(appState.theme)
         .accessibilityIdentifier("history.testHost")
         .frame(width: 620, height: 560)
 

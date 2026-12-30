@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WiFiDictationSettings: View {
+    @Environment(\.foilPalette) private var palette
     let appState: AppState
     let server: WiFiDictationServer
     @State private var revoking: WiFiDevice?
@@ -40,7 +41,7 @@ struct WiFiDictationSettings: View {
                 } illustration: {
                     HStack(spacing: 9) {
                         Image(systemName: "iphone")
-                        Image(systemName: "wifi").font(.body).foregroundStyle(FoilTheme.warmYellow)
+                        Image(systemName: "wifi").font(.body).foregroundStyle(palette.headerText)
                         Image(systemName: "laptopcomputer")
                     }
                     .font(.title)
@@ -49,6 +50,8 @@ struct WiFiDictationSettings: View {
             }
             sharingForm
         }
+        .foregroundStyle(palette.text)
+        .background(palette.paper)
     }
 
     private var sharingForm: some View {
@@ -71,7 +74,7 @@ struct WiFiDictationSettings: View {
                     .accessibilityIdentifier("settings.wifi.resume")
                     if !server.sharingRequested {
                         Text("Your iPhone is still paired. Turn on sharing to reconnect.")
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(.callout).foregroundStyle(palette.secondary)
                     }
                 }
                 if server.inviteID == nil && (server.sharingRequested || server.status != "Off") {
@@ -82,7 +85,7 @@ struct WiFiDictationSettings: View {
                     if server.inviteID == nil && server.devices.count < 8 &&
                         (server.isRunning || (firstPhone && !server.sharingRequested)) {
                         Button(firstPhone ? "Pair iPhone" : "Pair another iPhone", systemImage: "qrcode", action: pair)
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(FoilPrimaryButtonStyle())
                             .accessibilityIdentifier(firstPhone && !server.sharingRequested
                                 ? "settings.wifi.startPairing" : "settings.wifi.invite")
                     }
@@ -108,12 +111,13 @@ struct WiFiDictationSettings: View {
                         HStack {
                             Button("Deny", role: .destructive) { server.decide(approval.id, allow: false) }
                             Button("Allow connection") { server.decide(approval.id, allow: true) }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(FoilPrimaryButtonStyle())
                                 .accessibilityIdentifier("settings.wifi.allow")
                         }
                     } else if let invitation = server.invitation {
                         Text("On your iPhone, open Foil and tap **Scan QR code**.")
                         if let image = SettingsView.qrCodeImage(from: invitation.code) {
+                            // Keep the QR code's quiet zone white in every appearance.
                             Image(nsImage: image)
                                 .interpolation(.none).resizable().scaledToFit()
                                 .frame(width: 205, height: 205)
@@ -139,6 +143,7 @@ struct WiFiDictationSettings: View {
             DeviceActivityView(server: server) { revoking = $0 }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
         .onAppear { server.loadDevices() }
         .alert("Revoke iPhone access?", isPresented: Binding(
             get: { revoking != nil }, set: { if !$0 { revoking = nil } }

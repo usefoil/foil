@@ -146,6 +146,7 @@ private struct RobotOutline: Shape {
 }
 
 struct FoilSidebarView: View {
+    @Environment(\.foilPalette) private var palette
     @Binding var selection: FoilAppSection
     var appState: AppState
 
@@ -167,19 +168,25 @@ struct FoilSidebarView: View {
             }
         }
         .frame(width: 204)
-        .background(FoilTheme.sidebarBackground)
+        .background { FoilSurface(palette: palette, sidebar: true) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("appShell.sidebar")
     }
 
     private var brandHeader: some View {
-        HStack(spacing: 10) {
-            FoilCylinderMark(size: 30)
+        HStack(spacing: 8) {
+            Image(nsImage: FoilMenuMark.image)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 30, height: 24)
+                .accessibilityHidden(true)
             Text(AppBrand.name)
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(FoilTheme.deepTeal)
+                .font(.title2.bold())
         }
-        .padding(.horizontal, 6)
+        .foregroundStyle(palette.headerText)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
     }
 
     private func sidebarGroup(title: String? = nil, sections: [FoilAppSection]) -> some View {
@@ -187,7 +194,7 @@ struct FoilSidebarView: View {
             if let title {
                 Text(title)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.headerSecondary)
                     .padding(.horizontal, 9)
                     .padding(.bottom, 3)
             }
@@ -204,7 +211,7 @@ struct FoilSidebarView: View {
         } label: {
             HStack(spacing: 6) {
                 Label { Text(section.title) } icon: { section.icon.frame(width: 17) }
-                    .font(.system(size: 13, weight: selection == section ? .semibold : .regular))
+                    .font(.body.weight(selection == section ? .semibold : .regular))
                 Spacer(minLength: 0)
                 if section == .agentAccess {
                     agentAccessSidebarIndicators
@@ -213,11 +220,17 @@ struct FoilSidebarView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 9)
             .padding(.vertical, 6)
-            .foregroundStyle(selection == section ? FoilTheme.deepTeal : .primary)
+            .contentShape(Rectangle())
+            .foregroundStyle(selection == section ? palette.actionText : palette.headerText)
             .background {
                 if selection == section {
-                    RoundedRectangle(cornerRadius: 7)
-                        .fill(FoilTheme.selection)
+                    FoilActionSurface(palette: palette)
+                        .clipShape(.rect(cornerRadius: 7))
+                        .overlay {
+                            if palette.finish == .folded && !palette.flat {
+                                RoundedRectangle(cornerRadius: 7).strokeBorder(palette.headerText)
+                            }
+                        }
                 }
             }
         }
@@ -231,10 +244,10 @@ struct FoilSidebarView: View {
         if appState.agentAccessPendingApprovalCount > 0 {
             Text("\(appState.agentAccessPendingApprovalCount)")
                 .font(.caption2.weight(.semibold))
-                .foregroundStyle(FoilTheme.studio)
+                .foregroundStyle(selection == .agentAccess ? palette.actionFill : palette.actionText)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 2)
-                .background(FoilTheme.warmYellow, in: Capsule())
+                .background(selection == .agentAccess ? palette.actionText : palette.actionFill, in: Capsule())
                 .accessibilityHidden(true)
         }
 
@@ -248,12 +261,10 @@ struct FoilSidebarView: View {
         case .running:
             Image(systemName: "circle.fill")
                 .font(.system(size: 8))
-                .foregroundStyle(.green)
                 .accessibilityHidden(true)
         case .error:
             Image(systemName: "exclamationmark.circle.fill")
                 .font(.system(size: 12))
-                .foregroundStyle(.red)
                 .accessibilityHidden(true)
         }
     }

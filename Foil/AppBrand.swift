@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 
 enum AppBrand {
     static let productionBundleIdentifier = "com.neonwatty.Foil"
@@ -81,18 +80,5 @@ enum AppBrand {
         guard !trimmed.isEmpty else { return nil }
         guard trimmed.count > 7 else { return trimmed }
         return String(trimmed.suffix(6))
-    }
-}
-
-struct AppVersionFooter: View {
-    let accessibilityIdentifier: String
-
-    var body: some View {
-        Text(AppBrand.versionDisplay)
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .center)
-            .accessibilityIdentifier(accessibilityIdentifier)
     }
 }

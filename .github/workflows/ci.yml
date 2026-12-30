@@ -399,6 +399,7 @@ jobs:
         include:
           - shard: balanced-a
             tests: >-
+              -only-testing:FoilUITests/FoilUITests/testStudioMenuShowsTranscriptAndTracksRecordingSettings
               -only-testing:FoilUITests/FoilUITests/testMicrophoneUnknownShowsCheckAction
               -only-testing:FoilUITests/FoilUITests/testMovedPreferencesLiveInSettingsPanes
               -only-testing:FoilUITests/FoilUITests/testSettingsWhatsNewShowsCurrentVersionAndUpdateControl
@@ -409,6 +410,7 @@ jobs:
               -only-testing:FoilUITests/FoilUITests/testPreferredTermsScopesSaveAndSurviveGlobalEditsAndRelaunch
           - shard: balanced-b
             tests: >-
+              -only-testing:FoilUITests/FoilUITests/testCommandCommaRoutesToAppShellGeneralPreferences
               -only-testing:FoilUITests/FoilUITests/testProviderQAOpenAIWhisperPresetShowsCloudSettings
               -only-testing:FoilUITests/FoilUITests/testActiveCleanupModeSelectorPersistsAndScreenshotsResult
               -only-testing:FoilUITests/FoilUITests/testFloatingStatusIsDisabledByDefault
@@ -419,6 +421,7 @@ jobs:
               -only-testing:FoilUITests/FoilUITests/testMixedVocabularyBatchCanOmitAndApplyOnceThenSurviveRelaunch
           - shard: balanced-c
             tests: >-
+              -only-testing:FoilUITests/FoilUITests/testGeneralThemePickerDismissesReturnsFocusAndPersists
               -only-testing:FoilUITests/FoilUITests/testProviderQALocalWhisperSetupHelperShowsModelCommands
               -only-testing:FoilUITests/FoilUITests/testProviderQALocalWhisperPresetShowsExpectedSettings
               -only-testing:FoilUITests/FoilUITests/testProviderQAFoilOwnedLocalServerShowsStopControl

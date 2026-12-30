@@ -5,6 +5,7 @@ struct MenuBarView: View {
     @Bindable var appState: AppState
     @Bindable var queuedPasteQueue: QueuedPasteQueue
     var history: TranscriptionHistory
+    var timestampLabel: (TranscriptionRecord) -> String = { $0.relativeTimestamp }
     var onRetry: (() -> Void)?
     var onRetryRecord: ((TranscriptionRecord) -> Void)?
     var onPasteLast: (() -> Void)?
@@ -28,8 +29,10 @@ struct MenuBarView: View {
     var onSimulateFailure: (() -> Void)?
 
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.foilPalette) private var palette
 
-    @State private var showsDetails = false
+    // The offscreen sample host can start expanded without sending an input event.
+    @State var showsDetails = false
     @State private var showsRecent = false
 
     private var recentSuccesses: [TranscriptionRecord] {
@@ -99,7 +102,7 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            studioHeader
+            menuHeader
 
             let maxDetailsHeight: CGFloat = 355
             ViewThatFits(in: .vertical) {
@@ -112,8 +115,7 @@ struct MenuBarView: View {
             // MenuBarExtra otherwise collapses the scrollable fallback to zero height.
             .fixedSize(horizontal: false, vertical: true)
 
-            Divider()
-                .padding(.horizontal, 10)
+            palette.divider.frame(height: 1)
             HStack {
                 Button(action: openHistory) {
                     Label("History", systemImage: "clock.arrow.circlepath")
@@ -131,13 +133,19 @@ struct MenuBarView: View {
                     .help("Quit \(AppBrand.name)")
             }
             .buttonStyle(.plain)
-            .foregroundStyle(FoilTheme.deepTeal)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .fontWeight(.medium)
+            .padding(.horizontal, 18)
+            .frame(minHeight: 43)
         }
-        .padding(6)
         .frame(width: 352)
-        .background(FoilTheme.windowBackground)
+        .foregroundStyle(palette.text)
+        .background(palette.paper)
+        .clipShape(.rect(cornerRadius: 17))
+        .overlay {
+            RoundedRectangle(cornerRadius: 17)
+                .strokeBorder(palette.finish == .ink ? palette.text : palette.outline, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("menu.controlCenter")
         .onAppear {
@@ -157,13 +165,18 @@ struct MenuBarView: View {
         appState.status != .idle || (appState.canStartRecordingControl && (session.tone != .neutral || appState.transientResult != nil))
     }
 
-    private var studioHeader: some View {
+    private var menuHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Button(action: openFoil) {
                     HStack(spacing: 6) {
-                        FoilCylinderMark(size: 34, showsTile: false)
-                        Text(AppBrand.name).font(.title3.weight(.semibold))
+                        Image(nsImage: FoilMenuMark.image)
+                            .renderingMode(.template)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 31, height: 25)
+                            .accessibilityHidden(true)
+                        Text(AppBrand.name).font(.title2.bold())
                     }
                     .contentShape(Rectangle())
                 }
@@ -175,7 +188,7 @@ struct MenuBarView: View {
                 if appState.status == .recording {
                     LiveAudioLevelBars(
                         levels: appState.audioLevelHistory, phase: .recording,
-                        barCount: 10, height: 18, tint: FoilTheme.warmYellow
+                        barCount: 10, height: 18, tint: palette.headerText
                     )
                 }
                 if let timer = session.timerText {
@@ -184,10 +197,12 @@ struct MenuBarView: View {
                         .accessibilityIdentifier("menu.status.timer")
                 }
                 if appState.canStartRecordingControl && !showsSessionStrip {
-                    Text(session.title)
-                        .font(.callout)
-                        .foregroundStyle(.white.opacity(0.8))
-                        .accessibilityIdentifier("menu.status.title")
+                    HStack(spacing: 6) {
+                        Circle().frame(width: 6, height: 6).accessibilityHidden(true)
+                        Text(session.title)
+                            .font(.body.weight(.medium))
+                            .accessibilityIdentifier("menu.status.title")
+                    }
                 }
                 Button {
                     showsDetails.toggle()
@@ -198,7 +213,7 @@ struct MenuBarView: View {
                                 .fontWeight(.medium)
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 4)
-                                .background(.white.opacity(0.16), in: Capsule())
+                                .overlay { Capsule(style: .circular).strokeBorder(palette.headerSecondary) }
                         } else {
                             Image(systemName: "ellipsis")
                         }
@@ -217,7 +232,7 @@ struct MenuBarView: View {
                     .accessibilityIdentifier("menu.recording.blockedReason")
                 if let title = blocker.actionTitle, let action = blocker.action {
                     Button(title, action: action)
-                        .buttonStyle(StudioActionStyle())
+                        .buttonStyle(FoilPrimaryButtonStyle(prominent: true))
                         .accessibilityIdentifier("menu.recording.blockedAction")
                 }
             } else {
@@ -243,11 +258,15 @@ struct MenuBarView: View {
             }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.white)
-        .padding(.horizontal, 14)
-        .padding(.top, 6)
-        .padding(.bottom, 14)
-        .background(FoilTheme.studio, in: .rect(cornerRadius: 15))
+        .foregroundStyle(palette.headerText)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .background { FoilSurface(palette: palette) }
+        .overlay(alignment: .bottom) {
+            (palette.finish == .ink ? palette.divider : palette.outline)
+                .frame(height: 1)
+                .padding(.horizontal, palette.finish == .ink ? 18 : 0)
+        }
     }
 
     private var details: some View {
@@ -273,7 +292,8 @@ struct MenuBarView: View {
             recentTranscriptionsSection
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
+        .padding(.vertical, 14)
+        .padding(.horizontal, 18)
     }
 
     private var additionalActions: some View {
@@ -283,7 +303,7 @@ struct MenuBarView: View {
             if appState.canStartRecordingControl && !showsSessionStrip {
                 Text(session.detail)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
             }
             CleanupGroupStatusView(
                 group: appState.defaultCleanupGroup,
@@ -316,7 +336,7 @@ struct MenuBarView: View {
                 Spacer()
                 Label("Needs attention", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
-                    .foregroundStyle(FoilTheme.statusWarning)
+                    .foregroundStyle(palette.warning)
                     .accessibilityIdentifier("menu.setup.summary")
             }
 
@@ -337,7 +357,7 @@ struct MenuBarView: View {
             setupCheckRow
         }
         .padding(10)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("menu.setup.panel")
     }
@@ -351,7 +371,7 @@ struct MenuBarView: View {
                 Spacer()
                 Text(setupCheckDetail)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .lineLimit(2)
                     .accessibilityIdentifier("menu.setup.test.state")
                 Button(setupCheckButtonTitle) {
@@ -368,7 +388,7 @@ struct MenuBarView: View {
             if let recoveryDetail = setupCheckRecoveryDetail {
                 Text(recoveryDetail)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("menu.setup.test.recovery")
@@ -408,7 +428,7 @@ struct MenuBarView: View {
             if permissionNeedsRecovery(state) {
                 Text(recoveryDetail)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("menu.setup.\(title).recovery")
@@ -420,7 +440,7 @@ struct MenuBarView: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Image(systemName: session.systemImage)
-                    .foregroundStyle(session.tone == .warning ? FoilTheme.warmYellow : .white)
+                    .fontWeight(session.tone == .warning ? .bold : .regular)
                 Text(session.title)
                     .font(.headline)
                     .lineLimit(3)
@@ -430,20 +450,20 @@ struct MenuBarView: View {
                     Button(action.title) {
                         performSessionAction(action)
                     }
-                    .buttonStyle(StudioActionStyle())
+                    .buttonStyle(FoilPrimaryButtonStyle(prominent: true))
                     .accessibilityIdentifier("menu.status.action")
                 }
             }
             Text(session.detail)
                 .font(.callout)
-                .foregroundStyle(.white.opacity(0.88))
+                .foregroundStyle(palette.headerSecondary)
                 .lineLimit(3)
                 .help(session.detail)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("menu.status.detail")
             if appState.isApproachingTimeLimit {
                 Label("\(appState.formattedRemainingTime) remaining", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(FoilTheme.warmYellow)
+                    .fontWeight(.semibold)
                     .accessibilityIdentifier("menu.status.timeLimitWarning")
             }
         }
@@ -495,14 +515,14 @@ struct MenuBarView: View {
             }
             if let clipboard = clipboardFeedback {
                 Label(clipboard, systemImage: "clipboard")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .accessibilityIdentifier("menu.feedback.clipboard")
             }
         }
         .font(.caption)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func recordingInputRecovery(_ failure: AppState.RecordingInputFailure) -> some View {
@@ -512,7 +532,7 @@ struct MenuBarView: View {
                     .accessibilityIdentifier("menu.useMacMicrophone")
                 if let output = AudioRecorder.defaultOutputDevice(), output.transport.isBluetooth {
                     Text("Playback is set to \(output.name).")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                 }
             }
             if let onRetryRecordingInput {
@@ -538,7 +558,7 @@ struct MenuBarView: View {
                 Spacer()
                 Text(queueCountSummary)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .accessibilityIdentifier("menu.queuedPaste.count")
             }
 
@@ -568,13 +588,13 @@ struct MenuBarView: View {
             } else {
                 Text(appState.queuedPasteEnabled ? "Queued transcripts will appear here." : "Queued paste is off.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("menu.queuedPaste.empty")
             }
         }
         .padding(10)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
         .accessibilityIdentifier("menu.queuedPaste.section")
     }
 
@@ -609,7 +629,7 @@ struct MenuBarView: View {
             if let failureReason = item.failureReason {
                 Text(failureReason)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .lineLimit(2)
             }
 
@@ -640,7 +660,7 @@ struct MenuBarView: View {
             .labelStyle(.titleAndIcon)
         }
         .padding(8)
-        .background(.background.opacity(0.55), in: RoundedRectangle(cornerRadius: 6))
+        .background(palette.paper, in: RoundedRectangle(cornerRadius: 6))
         .accessibilityIdentifier("menu.queuedPaste.item")
     }
 
@@ -656,16 +676,16 @@ struct MenuBarView: View {
                     .fontWeight(.semibold)
                 Spacer()
                 if let preview {
-                    Text(preview.relativeTimestamp)
+                    Text(timestampLabel(preview))
                 }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(palette.secondary)
 
             if let latest {
                 if preview != nil {
                     Text(latest)
-                        .font(.system(.title3, weight: .regular))
+                        .font(.title2.bold())
                         .lineSpacing(2)
                         .lineLimit(3)
                         .textSelection(.enabled)
@@ -673,14 +693,26 @@ struct MenuBarView: View {
                         .accessibilityIdentifier("menu.lastResult.text")
                 } else {
                     Text(history.isPersistenceEnabled ? "Last transcript available for this session." : "History is off. Preview hidden.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                 }
                 HStack(spacing: 12) {
                     Button { copy(latest) } label: {
                         Label("Copy", systemImage: "doc.on.doc")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(copyLabelColor)
                             .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(FoilTheme.selection, in: .rect(cornerRadius: 8))
+                            .padding(.vertical, 7)
+                            .background {
+                                if palette.finish == .brushed {
+                                    FoilSurface(palette: palette).clipShape(.rect(cornerRadius: 9))
+                                } else if palette.finish == .folded {
+                                    FoilActionSurface(palette: palette).clipShape(.rect(cornerRadius: 9))
+                                }
+                            }
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 9)
+                                    .strokeBorder(palette.finish == .ink ? palette.text : palette.outline)
+                            }
                     }
                     .accessibilityLabel("Copy")
                     .accessibilityIdentifier("menu.lastResult.copyButton")
@@ -703,17 +735,17 @@ struct MenuBarView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(FoilTheme.deepTeal)
+                .fontWeight(.medium)
             } else {
                 Text("No successful transcriptions yet.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .accessibilityIdentifier("menu.lastResult.empty")
             }
             if let summary = appState.lastPasteSummary, summary != session.title,
                !(showsSessionStrip && appState.transientResult == .clipboardFallback) {
                 Text(summary)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .accessibilityIdentifier("menu.lastPaste.summary")
             }
             if showsRecent && !previous.isEmpty {
@@ -731,7 +763,7 @@ struct MenuBarView: View {
                                     .buttonStyle(.borderless)
                                     .accessibilityIdentifier("menu.recentResult.copyButton")
                                 Spacer()
-                                Text(record.relativeTimestamp).foregroundStyle(.secondary)
+                                Text(timestampLabel(record)).foregroundStyle(palette.secondary)
                             }
                         }
                     }
@@ -742,7 +774,7 @@ struct MenuBarView: View {
 
     private var startButton: some View {
         Button("Record", systemImage: "mic") { onStartRecording?() }
-            .buttonStyle(StudioActionStyle())
+            .buttonStyle(FoilPrimaryButtonStyle(prominent: true))
             .keyboardShortcut("r", modifiers: [.command])
             .accessibilityLabel("Start recording")
             .accessibilityHint("Begins recording audio for transcription.")
@@ -769,7 +801,7 @@ struct MenuBarView: View {
 
             if appState.canStopRecordingControl {
                 Button("Stop", systemImage: "stop.fill") { onStopRecording?() }
-                    .buttonStyle(StudioActionStyle())
+                    .buttonStyle(FoilPrimaryButtonStyle(prominent: true))
                     .keyboardShortcut(.return, modifiers: [])
                     .accessibilityLabel("Stop recording")
                     .accessibilityHint("Stops recording and starts transcription.")
@@ -779,6 +811,14 @@ struct MenuBarView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("menu.recording.controls")
+    }
+
+    private var copyLabelColor: Color {
+        switch palette.finish {
+        case .brushed: palette.headerText
+        case .folded: palette.actionText
+        case .ink, .chrome: palette.text
+        }
     }
 
     private var recordingBlocker: (detail: String, actionTitle: String?, action: (() -> Void)?)? {
@@ -799,11 +839,11 @@ struct MenuBarView: View {
     private func statusColor(for status: QueuedPasteStatus) -> Color {
         switch status {
         case .pending:
-            .blue
+            palette.text
         case .pasted:
-            .green
+            palette.success
         case .failed, .needsManualPaste:
-            .orange
+            palette.warning
         }
     }
 
@@ -857,11 +897,11 @@ struct MenuBarView: View {
     private func permissionColor(for state: AppState.PermissionState) -> Color {
         switch state {
         case .ready:
-            FoilTheme.statusSuccess
+            palette.success
         case .needsAction:
-            FoilTheme.statusWarning
+            palette.warning
         case .unknown:
-            .secondary
+            palette.secondary
         }
     }
 
@@ -964,11 +1004,11 @@ struct MenuBarView: View {
     private var setupCheckColor: Color {
         switch currentSetupCheck {
         case .passed:
-            FoilTheme.statusSuccess
+            palette.success
         case .failed:
-            FoilTheme.statusWarning
+            palette.warning
         case .idle, .running:
-            .secondary
+            palette.secondary
         }
     }
 
@@ -1069,17 +1109,5 @@ struct MenuBarView: View {
                 window.makeKeyAndOrderFront(nil)
             }
         }
-    }
-}
-
-private struct StudioActionStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold))
-            .foregroundStyle(FoilTheme.studio)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(FoilTheme.warmYellow, in: Capsule())
-            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }

@@ -12,11 +12,13 @@ enum LiveAudioLevelScale {
 }
 
 struct LiveAudioSignifierView: View {
+    @Environment(\.foilPalette) private var palette
     @Bindable var appState: AppState
 
     var body: some View {
         HStack(spacing: 10) {
             phaseIcon
+                .foregroundStyle(palette.headerText)
                 .frame(width: 20, height: 20)
                 .accessibilityHidden(true)
 
@@ -25,16 +27,20 @@ struct LiveAudioSignifierView: View {
                 phase: phase,
                 barCount: 14,
                 height: 22,
-                tint: tint
+                tint: palette.headerText
             )
             .frame(width: 96, height: 24)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
-        .background(.regularMaterial, in: Capsule())
+        .background {
+            FoilSurface(palette: palette)
+                .clipShape(Capsule())
+        }
         .overlay {
-            Capsule()
-                .stroke(tint.opacity(0.28), lineWidth: 1)
+            Capsule(style: .circular)
+                .strokeBorder(palette.outline, lineWidth: 1)
+                .allowsHitTesting(false)
         }
         .shadow(color: .black.opacity(0.20), radius: 14, x: 0, y: 8)
         .accessibilityElement(children: .ignore)
@@ -48,29 +54,25 @@ struct LiveAudioSignifierView: View {
         case .idle:
             Image(systemName: "waveform")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(tint)
         case .recording:
             Circle()
-                .fill(tint)
+                .fill(.red)
+                .overlay { Circle().strokeBorder(palette.headerText, lineWidth: 1) }
                 .frame(width: 10, height: 10)
         case .starting, .processing:
             ProgressView()
                 .controlSize(.small)
-                .tint(tint)
+                .tint(palette.headerText)
         case .clipboard:
             Image(systemName: "clipboard")
-                .foregroundStyle(tint)
         case .unverified:
             Image(systemName: "paperplane")
-                .foregroundStyle(tint)
         case .success:
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(tint)
         case .error:
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(tint)
         }
     }
 
@@ -103,25 +105,6 @@ struct LiveAudioSignifierView: View {
             return .processing
         case .error:
             return .error
-        }
-    }
-
-    private var tint: Color {
-        switch phase {
-        case .idle:
-            .secondary
-        case .recording:
-            .red
-        case .starting, .processing:
-            .blue
-        case .unverified:
-            .secondary
-        case .clipboard:
-            .orange
-        case .success:
-            .green
-        case .error:
-            .orange
         }
     }
 
@@ -213,6 +196,7 @@ struct LiveAudioLevelBars: View {
 }
 
 struct FloatingStatusView: View {
+    @Environment(\.foilPalette) private var palette
     @Bindable var appState: AppState
     var onDismiss: (() -> Void)?
 
@@ -234,7 +218,7 @@ struct FloatingStatusView: View {
                 Image(systemName: session.systemImage)
                     .font(.system(size: 15, weight: .semibold))
                     .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(sessionColor)
+                    .foregroundStyle(palette.headerText)
             }
             .frame(width: 30, height: 30)
             .accessibilityHidden(true)
@@ -251,7 +235,7 @@ struct FloatingStatusView: View {
                     if let timerText = session.timerText {
                         Text(timerText)
                             .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.headerSecondary)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                             .accessibilityIdentifier("liveFeedback.timer")
@@ -267,7 +251,7 @@ struct FloatingStatusView: View {
 
                 Text(session.detail)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.headerSecondary)
                     .lineLimit(allowsExpandedMessage ? 2 : 1)
                     .truncationMode(.tail)
                     .accessibilityIdentifier("liveFeedback.detail")
@@ -275,6 +259,7 @@ struct FloatingStatusView: View {
                 if showsProgress {
                     ProgressView()
                         .controlSize(.small)
+                        .tint(palette.headerText)
                         .accessibilityLabel("Transcribing")
                         .accessibilityIdentifier("liveFeedback.progress")
                 }
@@ -282,7 +267,7 @@ struct FloatingStatusView: View {
                 if let clipboard = appState.clipboardFeedback {
                     Label(clipboard, systemImage: "clipboard")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.headerSecondary)
                         .lineLimit(allowsExpandedMessage ? 2 : 1)
                         .truncationMode(.tail)
                         .accessibilityIdentifier("liveFeedback.clipboard")
@@ -293,10 +278,15 @@ struct FloatingStatusView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(width: 320, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .foregroundStyle(palette.headerText)
+        .background {
+            FoilSurface(palette: palette)
+                .clipShape(.rect(cornerRadius: 12))
+        }
         .overlay {
             RoundedRectangle(cornerRadius: 12)
-                .stroke(sessionColor.opacity(0.24), lineWidth: 1)
+                .strokeBorder(palette.outline, lineWidth: 1)
+                .allowsHitTesting(false)
         }
         .shadow(color: .black.opacity(0.22), radius: 18, x: 0, y: 10)
         .accessibilityElement(children: .contain)
@@ -314,7 +304,7 @@ struct FloatingStatusView: View {
                 .accessibilityHidden(true)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(palette.headerSecondary)
         .accessibilityLabel("Dismiss live feedback")
         .accessibilityIdentifier("liveFeedback.dismissButton")
         .accessibilitySortPriority(1)
@@ -325,7 +315,7 @@ struct FloatingStatusView: View {
     private var sessionColor: Color {
         switch session.tone {
         case .neutral:
-            .accentColor
+            palette.headerText
         case .active:
             .red
         case .progress:

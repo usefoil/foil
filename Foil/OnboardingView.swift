@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct OnboardingView: View {
+    @Environment(\.foilPalette) private var palette
     @Bindable var appState: AppState
     var onOpenAccessibility: (() -> Void)?
     var onOpenMicrophone: (() -> Void)?
@@ -63,7 +64,7 @@ struct OnboardingView: View {
     var body: some View {
         FoilSetupSurface(width: 580, minHeight: 500) {
             VStack(alignment: .leading, spacing: 18) {
-                header
+                FoilSetupHeader(title: "Welcome to \(AppBrand.name)", detail: "Let's turn your voice into your first transcript.")
                 stepIndicator
 
                 ScrollView {
@@ -153,7 +154,7 @@ struct OnboardingView: View {
 
             Text(providerPrivacySummary)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("onboarding.providerPrivacySummary")
@@ -180,11 +181,12 @@ struct OnboardingView: View {
                 }
                 Text("Your key is saved in macOS Keychain. Audio is sent to this provider when you record; testing the key does not send audio.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                 SecureField("Paste your API key", text: $apiKey)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("onboarding.apiKeyField")
                 Button(isChecking ? "Checking…" : "Save & Test") { checkConnection(saveKey: true) }
+                    .buttonStyle(FoilPrimaryButtonStyle())
                     .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isChecking)
                     .accessibilityIdentifier("onboarding.saveApiKeyButton")
                 if appState.hasApiKey {
@@ -202,11 +204,12 @@ struct OnboardingView: View {
             }
             if let message = credentialError {
                 Label(message, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(FoilTheme.statusWarning)
+                    .foregroundStyle(palette.warning)
             }
             if let message = connectionMessage {
                 Label(message, systemImage: connectionChecked ? "checkmark.circle" : "info.circle")
                     .font(.callout)
+                    .foregroundStyle(connectionChecked ? palette.success : palette.text)
             }
         }
     }
@@ -225,7 +228,7 @@ struct OnboardingView: View {
                 .font(.caption)
             Text("Choose an English model only if you dictate in English. Large V3 Turbo and Large V3 support multiple languages.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
             Link("Advanced whisper.cpp installation guide", destination: URL(string: "https://github.com/ggml-org/whisper.cpp#quick-start")!)
             DisclosureGroup("Advanced Terminal commands") {
                 setupCommand("1. Install source", commands.cloneCommand)
@@ -241,8 +244,10 @@ struct OnboardingView: View {
                     .disabled(isChecking)
             }
             switch appState.providerConnectionTestState {
-            case .succeeded(let message), .warning(let message), .failed(let message):
-                Text(message).font(.caption)
+            case .succeeded(let message):
+                Label(message, systemImage: "checkmark.circle").font(.caption).foregroundStyle(palette.success)
+            case .warning(let message), .failed(let message):
+                Label(message, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(palette.warning)
             case .running: ProgressView("Checking server…")
             case .idle: Text("Install the model, start it, then test the connection.").font(.caption)
             }
@@ -395,26 +400,29 @@ struct OnboardingView: View {
                 ProgressView(appState.statusText)
                 Button("Cancel") { onEndPractice?() }
             } else if appState.status == .recording {
-                LiveAudioLevelBars(levels: appState.audioLevelHistory, phase: .recording, barCount: 14, height: 26, tint: FoilTheme.midTeal)
+                LiveAudioLevelBars(levels: appState.audioLevelHistory, phase: .recording, barCount: 14, height: 26, tint: palette.text)
                 Button("Stop and transcribe") { onStopPractice?() }
+                    .buttonStyle(FoilPrimaryButtonStyle())
             } else if appState.status == .transcribing {
                 ProgressView("Transcribing your recording…")
                 Button("Cancel") { onEndPractice?() }
             } else {
                 Button("Record a practice phrase") { onStartPractice?() }
+                    .buttonStyle(FoilPrimaryButtonStyle())
                     .disabled(!appState.isSetupReady || onStartPractice == nil)
                     .accessibilityIdentifier("onboarding.recordPractice")
             }
             if case .error(let message) = appState.status {
-                Text(message).foregroundStyle(FoilTheme.statusWarning)
+                Text(message).foregroundStyle(palette.warning)
             }
             if let transcript = appState.onboardingTranscript {
                 Text(transcript).textSelection(.enabled)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(FoilTheme.sidebarBackground, in: RoundedRectangle(cornerRadius: 8))
+                    .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityIdentifier("onboarding.practiceTranscript")
                 Label("Transcription worked", systemImage: "checkmark.circle")
+                    .foregroundStyle(palette.success)
             }
         }
     }
@@ -439,26 +447,12 @@ struct OnboardingView: View {
         ProcessInfo.processInfo.arguments.contains("--ui-testing")
     }
 
-    private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            FoilCylinderMark(size: 38)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Welcome to \(AppBrand.name)")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(FoilTheme.deepTeal)
-                Text("Let's turn your voice into your first transcript.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-    }
-
     private var stepIndicator: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Step \(currentStep + 1) of \(steps.count): \(steps[currentStep])")
                 .font(.callout.weight(.medium))
             ProgressView(value: Double(currentStep), total: Double(steps.count - 1))
+                .tint(palette.text)
                 .accessibilityLabel("Setup progress")
         }
         .accessibilityIdentifier("onboarding.stepIndicator")
@@ -487,7 +481,7 @@ struct OnboardingView: View {
 
             Text("Step \(currentStep + 1) of \(steps.count)")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
 
             if currentStep < steps.count - 1 {
                 Button {
@@ -498,8 +492,7 @@ struct OnboardingView: View {
                     Label("Next", systemImage: "chevron.right")
                 }
                 .labelStyle(.titleAndIcon)
-                .buttonStyle(.borderedProminent)
-                .tint(FoilTheme.deepTeal)
+                .buttonStyle(FoilPrimaryButtonStyle())
                 .disabled(!canAdvance)
                 .accessibilityIdentifier("onboarding.nextButton")
             } else {
@@ -508,8 +501,7 @@ struct OnboardingView: View {
                 } label: {
                     Label("Get Started", systemImage: "checkmark.circle")
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(FoilTheme.deepTeal)
+                .buttonStyle(FoilPrimaryButtonStyle())
                 .disabled(!appState.isSetupReady || !appState.hasPracticeTranscript || appState.canCancelRecordingControl || appState.canCancelTranscriptionControl)
                 .accessibilityIdentifier("onboarding.getStartedButton")
             }
@@ -520,21 +512,21 @@ struct OnboardingView: View {
         HStack(alignment: .top, spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: 8)
-                    .fill(FoilTheme.deepTeal.opacity(0.1))
+                    .fill(palette.subtle)
                 Image(systemName: systemImage)
                     .font(.system(size: 21, weight: .semibold))
                     .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(FoilTheme.deepTeal)
+                    .foregroundStyle(palette.text)
             }
             .frame(width: 42, height: 42)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(FoilTheme.deepTeal)
+                    .foregroundStyle(palette.text)
                 Text(description)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -597,21 +589,45 @@ struct OnboardingView: View {
         switch state {
         case .ready:
             Label(readyLabel, systemImage: "checkmark.circle.fill")
-                .setupStatusBadge(foreground: FoilTheme.statusSuccess, background: FoilTheme.statusSuccess.opacity(0.1))
+                .setupStatusBadge(foreground: palette.success)
                 .accessibilityLabel("Ready")
         case .needsAction(let message):
             Label(message, systemImage: "exclamationmark.circle.fill")
-                .setupStatusBadge(foreground: FoilTheme.statusWarning, background: FoilTheme.statusWarning.opacity(0.1))
+                .setupStatusBadge(foreground: palette.warning)
                 .accessibilityLabel("Needs attention: \(message)")
         case .unknown:
             Label("Checking...", systemImage: "circle.dotted")
-                .setupStatusBadge(foreground: .secondary, background: Color.secondary.opacity(0.09))
+                .setupStatusBadge(foreground: palette.secondary)
                 .accessibilityLabel("Checking status")
         }
     }
 }
 
+struct FoilSetupHeader: View {
+    @Environment(\.foilPalette) private var palette
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            FoilCylinderMark(size: 38)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(palette.headerSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .foilSectionHeader(palette)
+    }
+}
+
 struct FoilSetupSurface<Content: View>: View {
+    @Environment(\.foilPalette) private var palette
     var width: CGFloat
     var minHeight: CGFloat
     @ViewBuilder var content: () -> Content
@@ -621,98 +637,46 @@ struct FoilSetupSurface<Content: View>: View {
             .padding(24)
             .frame(width: width, alignment: .top)
             .frame(minHeight: minHeight, alignment: .top)
-            .background(FoilTheme.windowBackground)
+            .foregroundStyle(palette.text)
+            .background(palette.paper)
     }
 }
 
 struct FoilSetupPanel<Content: View>: View {
+    @Environment(\.foilPalette) private var palette
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         content()
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .background(FoilTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8))
+            .background(palette.paper, in: .rect(cornerRadius: 13))
             .overlay {
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(FoilTheme.separator)
+                RoundedRectangle(cornerRadius: 13).strokeBorder(palette.outline).allowsHitTesting(false)
             }
     }
 }
 
 private extension View {
-    func setupStatusBadge(foreground: Color, background: Color) -> some View {
+    func setupStatusBadge(foreground: Color) -> some View {
         self
             .font(.caption.weight(.medium))
             .foregroundStyle(foreground)
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
-            .background(background, in: RoundedRectangle(cornerRadius: 6))
+            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(foreground).allowsHitTesting(false) }
     }
 }
 
 struct FoilCylinderMark: View {
     var size: CGFloat = 44
-    var showsTile = true
-
-    private let bars: [(x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, color: Color)] = [
-        (275, 442, 44, 140, Color(red: 0.06, green: 0.25, blue: 0.27)),
-        (333, 402, 44, 220, Color(red: 0.06, green: 0.25, blue: 0.27)),
-        (391, 352, 44, 320, Color(red: 0.06, green: 0.25, blue: 0.27)),
-        (449, 287, 44, 450, Color(red: 0.06, green: 0.25, blue: 0.27)),
-        (507, 352, 44, 320, Color(red: 0.06, green: 0.25, blue: 0.27)),
-        (565, 242, 44, 540, Color(red: 0.06, green: 0.25, blue: 0.27)),
-        (623, 212, 44, 600, Color(red: 0.98, green: 0.72, blue: 0.24)),
-        (681, 278, 44, 468, Color(red: 0.06, green: 0.25, blue: 0.27)),
-        (739, 346, 44, 332, Color(red: 0.06, green: 0.25, blue: 0.27)),
-        (797, 423, 44, 178, Color(red: 0.06, green: 0.25, blue: 0.27)),
-        (855, 466, 44, 92, Color(red: 0.06, green: 0.25, blue: 0.27))
-    ]
 
     var body: some View {
-        GeometryReader { proxy in
-            let scale = min(proxy.size.width, proxy.size.height) / 1024
-
-            ZStack {
-                if showsTile {
-                    RoundedRectangle(cornerRadius: 180 * scale, style: .continuous)
-                        .fill(Color(red: 0.12, green: 0.37, blue: 0.40))
-                }
-
-                Path { path in
-                    path.move(to: CGPoint(x: 130 * scale, y: 162 * scale))
-                    path.addLine(to: CGPoint(x: 894 * scale, y: 162 * scale))
-                    path.addCurve(
-                        to: CGPoint(x: 894 * scale, y: 862 * scale),
-                        control1: CGPoint(x: 984 * scale, y: 162 * scale),
-                        control2: CGPoint(x: 984 * scale, y: 862 * scale)
-                    )
-                    path.addLine(to: CGPoint(x: 130 * scale, y: 862 * scale))
-                    path.closeSubpath()
-                }
-                .fill(Color.white)
-
-                VStack(spacing: 0) {
-                    Color(red: 0.06, green: 0.25, blue: 0.27)
-                    Color(red: 0.12, green: 0.37, blue: 0.40)
-                }
-                .frame(width: 140 * scale, height: 700 * scale)
-                .clipShape(Ellipse())
-                .position(x: 130 * scale, y: 512 * scale)
-
-                ForEach(Array(bars.enumerated()), id: \.offset) { _, bar in
-                    Capsule()
-                        .fill(bar.color)
-                        .frame(width: bar.width * scale, height: bar.height * scale)
-                        .position(
-                            x: (bar.x + bar.width / 2) * scale,
-                            y: (bar.y + bar.height / 2) * scale
-                        )
-                }
-            }
-        }
-        .frame(width: size, height: size)
-        .shadow(color: .black.opacity(0.16), radius: size * 0.08, y: size * 0.04)
-        .accessibilityHidden(true)
+        Image(nsImage: FoilMenuMark.image)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
