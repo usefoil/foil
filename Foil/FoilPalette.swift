@@ -18,7 +18,10 @@ struct FoilPalette: Equatable {
         return system ? text.opacity(0.78) : Color(foilRGB: dark ? 0xBFBFC3 : 0x535358)
     }
     var subtle: Color {
-        system ? Color(nsColor: .underPageBackgroundColor) : Color(foilRGB: dark ? 0x161618 : 0xF6F6F8)
+        guard system else { return Color(foilRGB: dark ? 0x161618 : 0xF6F6F8) }
+        // Before Tahoe the under-page color is translucent gray, unsuitable behind labels.
+        if #available(macOS 26, *) { return Color(nsColor: .underPageBackgroundColor) }
+        return Color(nsColor: .controlBackgroundColor)
     }
     var divider: Color {
         if contrast == .increased { return text }

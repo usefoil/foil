@@ -187,10 +187,16 @@ final class FoilAppearanceTests: XCTestCase {
             let palette = FoilPalette(finish: .system, scheme: scheme, contrast: .standard)
             var environment = EnvironmentValues()
             environment.colorScheme = scheme
+            let inset: NSColor
+            if #available(macOS 26, *) {
+                inset = .underPageBackgroundColor
+            } else {
+                inset = .controlBackgroundColor
+            }
             let expected: [(Color, NSColor)] = [
                 (palette.paper, .windowBackgroundColor), (palette.text, .labelColor),
                 (palette.controlTint, .controlAccentColor), (palette.headerTint, .controlAccentColor),
-                (palette.subtle, .underPageBackgroundColor), (palette.divider, .separatorColor),
+                (palette.subtle, inset), (palette.divider, .separatorColor),
                 (palette.actionFill, .selectedContentBackgroundColor)
             ]
             for (actual, native) in expected {
