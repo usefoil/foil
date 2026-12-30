@@ -528,6 +528,20 @@ final class FoilUITests: XCTestCase {
         XCTAssertEqual(restored.value as? String, "Brushed Aluminum", restored.debugDescription)
         restored.click()
         assertChoices(selected: "brushed")
+        let system = app.buttons["settings.theme.system"]
+        system.click()
+        XCTAssertTrue(system.waitForNonExistence(timeout: 3), app.debugDescription)
+        XCTAssertEqual(restored.value as? String, "System")
+
+        // Reuse the existing shell after closing it. Replacing a released window used to crash here.
+        let shell = app.windows.containing(.button, identifier: "settings.general.theme").firstMatch
+        XCTAssertTrue(shell.waitForExistence(timeout: 3), app.debugDescription)
+        shell.buttons[XCUIIdentifierCloseWindow].click()
+        XCTAssertTrue(restored.waitForNonExistence(timeout: 3), app.debugDescription)
+        let reopened = openThemeRow()
+        XCTAssertEqual(reopened.value as? String, "System", reopened.debugDescription)
+        reopened.click()
+        assertChoices(selected: "system")
     }
 
     func testAgentAccessDefaultsOffCopiesCommandAndPersistsUntilDisabled() throws {
