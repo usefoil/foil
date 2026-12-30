@@ -51,4 +51,12 @@ xcrun swiftc -parse-as-library -warnings-as-errors -D DEBUG -module-cache-path "
   -Xlinker -rpath -Xlinker "$app/MacOS" "$app/MacOS/Foil.debug.dylib" \
   -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$scratch/version.plist" \
   tools/FoilThemeSamples.swift -o "$scratch/ThemeSamples"
+# Compilation reads the app and sample sources at different times. Refuse
+# to attribute the resulting images to a revision that changed mid-build.
+compiled_commit="$(git rev-parse HEAD)"
+compiled_status="$(git status --porcelain)"
+if [[ "$commit" != "$compiled_commit" || "$tree_status" != "$compiled_status" ]]; then
+  echo 'Source checkout changed during compilation. Run again from a stable checkout.' >&2
+  exit 1
+fi
 "$scratch/ThemeSamples" "$output" "$version" "$build" "$commit" "$status" "$scratch" "$finish" "$appearance"
