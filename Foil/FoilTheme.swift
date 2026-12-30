@@ -1,35 +1,6 @@
 import AppKit
 import SwiftUI
 
-enum FoilTheme {
-    // Resolve against the drawing appearance so existing windows follow macOS changes.
-    private static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let rgb = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
-            return NSColor(
-                srgbRed: CGFloat(rgb >> 16) / 255,
-                green: CGFloat((rgb >> 8) & 255) / 255,
-                blue: CGFloat(rgb & 255) / 255,
-                alpha: 1
-            )
-        })
-    }
-
-    static let deepTeal = adaptive(0x104346, 0xA0E5D5)
-    static let midTeal = adaptive(0x1E5E66, 0x8DCCBF)
-    static let selection = adaptive(0xD0E4DC, 0x284D46)
-    static let statusSuccess = adaptive(0x085733, 0x88D8AD)
-    static let statusWarning = adaptive(0xAB291F, 0xFFA99E)
-    static let windowBackground = adaptive(0xFCFCF9, 0x202625)
-    static let sidebarBackground = adaptive(0xEDF1EC, 0x1A201F)
-    static let panelBackground = adaptive(0xFFFFFF, 0x2C3432)
-    static let separator = adaptive(0xDFE5DF, 0x394340)
-
-    // The Studio header has the same high-contrast palette in both appearances.
-    static let studio = Color(red: 0.043, green: 0.255, blue: 0.267)
-    static let warmYellow = Color(red: 1, green: 0.765, blue: 0.306)
-}
-
 /// The small template uses fewer, wider slots than the full-color app icon.
 /// The cylinder opening and audio bars are holes, including on tinted menu bars.
 enum FoilMenuMark {
@@ -81,10 +52,14 @@ struct StudioShortcut: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .fontWeight(.semibold)
-                .foregroundStyle(compact ? palette.headerText : FoilTheme.studio)
+                .foregroundStyle(compact ? palette.headerText : palette.actionText)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
-                .background(compact ? Color.clear : FoilTheme.warmYellow, in: .rect(cornerRadius: 6))
+                .background {
+                    if !compact {
+                        FoilActionSurface(palette: palette).clipShape(.rect(cornerRadius: 6))
+                    }
+                }
                 .overlay {
                     if compact {
                         RoundedRectangle(cornerRadius: 6).strokeBorder(palette.headerSecondary)
@@ -94,7 +69,7 @@ struct StudioShortcut: View {
                 .fixedSize()
         }
         .font(compact ? .body.weight(.medium) : .title3.weight(.semibold))
-        .foregroundStyle(compact ? palette.headerText : Color.white)
+        .foregroundStyle(palette.headerText)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(hold ? "Hold" : "Press") \(appState.hotkeyDisplayName) to talk")
     }
@@ -109,6 +84,7 @@ struct StudioShortcut: View {
 }
 
 struct StudioBanner<Title: View, Illustration: View>: View {
+    @Environment(\.foilPalette) private var palette
     var detail: String
     @ViewBuilder var title: () -> Title
     @ViewBuilder var illustration: () -> Illustration
@@ -118,16 +94,53 @@ struct StudioBanner<Title: View, Illustration: View>: View {
             VStack(alignment: .leading, spacing: 7) {
                 title().font(.title3.weight(.semibold))
                 Text(detail)
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(palette.headerSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .layoutPriority(1)
             Spacer(minLength: 0)
             illustration().accessibilityHidden(true)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .foregroundStyle(.white)
-        .background(FoilTheme.studio, in: .rect(cornerRadius: 14))
+        .foilSectionHeader(palette)
+    }
+}
+
+extension View {
+    func foilSectionHeader(_ palette: FoilPalette) -> some View {
+        foregroundStyle(palette.headerText)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { FoilSurface(palette: palette).clipShape(.rect(cornerRadius: 14)) }
+            .overlay {
+                RoundedRectangle(cornerRadius: 14).strokeBorder(palette.outline).allowsHitTesting(false)
+            }
+    }
+}
+
+struct FoilPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.foilPalette) private var palette
+    @Environment(\.isEnabled) private var enabled
+    var prominent = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: palette.finish == .folded ? 10 : (prominent ? 18 : 14), style: .circular)
+        configuration.label
+            .fontWeight(prominent ? .bold : .semibold)
+            .foregroundStyle(enabled ? palette.actionText : palette.secondary)
+            .padding(.horizontal, prominent ? 14 : 11)
+            .padding(.vertical, prominent ? 8 : 6)
+            .frame(minWidth: prominent ? 100 : nil, minHeight: prominent ? 37 : 28)
+            .background {
+                if enabled {
+                    FoilActionSurface(palette: palette)
+                } else {
+                    palette.subtle
+                }
+            }
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(palette.outline, lineWidth: palette.flat && enabled ? 0 : 1) }
+            .contentShape(shape)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
     }
 }

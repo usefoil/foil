@@ -49,17 +49,26 @@ private struct ThemeSamples {
     let build: String
     let commit: String
     let dirty: Bool
+    let finishes: [FoilFinish]
+    let schemes: [ColorScheme]
 
     static func main() throws {
         let args = CommandLine.arguments
-        guard args.count == 7 else { throw CocoaError(.fileReadUnknown) }
+        guard args.count == 9 else { throw CocoaError(.fileReadUnknown) }
+        let finishes = FoilFinish.allCases.filter { args[7] == "all" || args[7] == $0.id }
+        let schemes = [ColorScheme.light, .dark].filter { args[8] == "all" || args[8] == ($0 == .light ? "light" : "dark") }
+        guard !finishes.isEmpty, !schemes.isEmpty else { throw CocoaError(.fileReadUnknown) }
         NSApplication.shared.setActivationPolicy(.prohibited)
         try ThemeSamples(directory: URL(fileURLWithPath: args[1], isDirectory: true),
-                         version: args[2], build: args[3], commit: args[4], dirty: args[5] == "dirty")
+                         version: args[2], build: args[3], commit: args[4], dirty: args[5] == "dirty",
+                         finishes: finishes, schemes: schemes)
             .render(scratch: URL(fileURLWithPath: args[6], isDirectory: true))
     }
 
     func render(scratch: URL) throws {
+        guard AppBrand.succinctVersionDisplay == "\(version) (\(AppBrand.shortBuildDisplay(build) ?? build))" else {
+            throw SampleError.version
+        }
         let defaults = MemoryDefaults(suiteName: "Foil.Sample.\(UUID().uuidString)")!
         AppState.testPreferences = ("Foil.Sample", defaults)
         defer { AppState.testPreferences = nil }
@@ -69,7 +78,7 @@ private struct ThemeSamples {
         history.addSuccess(text: "My thumbs just filed for early retirement.")
         let queue = QueuedPasteQueue { _, _ in .currentAppCommandPosted }
         var artifacts: [[String: Any]] = []
-        for scheme in [ColorScheme.light, .dark] {
+        for scheme in schemes {
             let mode = scheme == .dark ? "dark" : "light"
             let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)!
             NSApp.appearance = appearance
@@ -86,7 +95,7 @@ private struct ThemeSamples {
                 GeneralSettingsPane(appState: state, launchAtLogin: .constant(true),
                                     notifications: .constant(false), automaticUpdates: .constant(true),
                                     canCheckForUpdates: true, checkForUpdates: {},
-                                    version: "\(version) (\(build))")
+                                    version: AppBrand.succinctVersionDisplay)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 16)
             }
@@ -94,12 +103,19 @@ private struct ThemeSamples {
             .overlay(alignment: .topTrailing) { OffscreenChoices(state: overlay, choices: choices) }
             let menu = MenuBarView(appState: state, queuedPasteQueue: queue, history: history,
                                    onStartRecording: {}, onRefreshSetupHealth: {})
+            let expanded = MenuBarView(appState: state, queuedPasteQueue: queue, history: history,
+                                       onStartRecording: {}, onRefreshSetupHealth: {}, showsDetails: true)
+            let home = FoilShellLayout(selection: .constant(.home), appState: state) {
+                FoilHomeView(appState: state, queuedPasteQueue: queue, history: history, onStartRecording: {})
+            }
+            .frame(width: 940, height: 640)
+            let indicator = LiveAudioSignifierView(appState: state)
+                .frame(width: 178, height: 74)
             let panel = FloatingStatusView(appState: state)
                 .frame(width: 340, height: 96)
             var windows: [NSWindow] = []
             func host<V: View>(_ view: V) -> NSView {
                 let root = view.foilAppearance(state.theme, contrast: .standard)
-                    .environment(\.colorScheme, scheme)
                     .environment(\.displayScale, CGFloat(Self.scale))
                     .environment(\.locale, Locale(identifier: "en_US"))
                 let hosting = NSHostingView(rootView: root)
@@ -126,10 +142,13 @@ private struct ThemeSamples {
                 ("menu", "MenuBarView", host(menu)),
                 ("settings", "FoilShellLayout + GeneralSettingsPane", settingsHost),
                 ("settings-open", "GeneralSettingsPane + FoilThemeChoices (offscreen overlay)", settingsHost),
-                ("panel", "FloatingStatusView", panelHost)
+                ("panel", "FloatingStatusView", panelHost),
+                ("menu-expanded", "MenuBarView (More options)", host(expanded)),
+                ("home", "FoilShellLayout + FoilHomeView", host(home)),
+                ("indicator", "LiveAudioSignifierView", host(indicator))
             ]
             var captures: [String: Data] = [:]
-            for finish in [FoilFinish.ink, .brushed] {
+            for finish in finishes {
                 if finish != state.theme.finish {
                     overlay.isPresented = true
                     choices.choose(finish)
@@ -163,14 +182,23 @@ private struct ThemeSamples {
                     print(file, digest)
                 }
             }
-            guard FoilThemePreference(defaults: defaults).finish == .brushed else { throw SampleError.preference }
+            guard FoilThemePreference(defaults: defaults).finish == finishes.last else { throw SampleError.preference }
             state.setStatus(.recording)
             state.recordingDuration = 62.5
             let recording = try capture(panelHost)
-            choices.choose(.ink)
+            choices.choose(state.theme.finish == .ink ? .chrome : .ink)
             guard state.status == .recording, state.recordingDuration == 62.5,
                   try capture(panelHost) != recording else { throw SampleError.unchanged("Recording panel") }
             print("PASS: \(mode) recording panel updated in place at 1:02 without resetting synthetic recording")
+            let finish = state.theme.finish
+            let before = try capture(panelHost)
+            panelHost.appearance = NSAppearance(named: scheme == .dark ? .aqua : .darkAqua)
+            let after = try capture(panelHost)
+            panelHost.appearance = appearance
+            guard before != after, try capture(panelHost) == before,
+                  state.status == .recording, state.recordingDuration == 62.5,
+                  state.theme.finish == finish else { throw SampleError.unchanged("Panel appearance") }
+            print("PASS: \(mode) changed native appearance and back in place, preserving finish and recording")
             for window in windows {
                 precondition(!window.isVisible)
                 window.contentView = nil
@@ -189,7 +217,7 @@ private struct ThemeSamples {
     }
 
     private enum SampleError: Error {
-        case unchanged(String), preference, dismissal
+        case unchanged(String), preference, dismissal, version
     }
 
     private func capture(_ view: NSView) throws -> Data {

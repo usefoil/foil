@@ -26,8 +26,26 @@ struct FoilPalette: Equatable {
         if flat { return secondary }
         return darkHeader ? Color(foilRGB: 0xEEEEF0) : Color(foilRGB: 0x202023)
     }
-    var actionFill: Color { headerText }
-    var actionText: Color { darkHeader ? Self.ink : .white }
+    var success: Color { contrast == .increased ? text : Color(foilRGB: dark ? 0x8ADBB8 : 0x125632) }
+    var warning: Color { contrast == .increased ? text : Color(foilRGB: dark ? 0xFFB99F : 0x952B1D) }
+    var actionFill: Color { !flat && finish == .folded ? .white : headerText }
+    var actionText: Color { darkHeader || (!flat && finish == .folded) ? Self.ink : .white }
+
+    var actionColors: [Color] {
+        guard !flat else { return [actionFill] }
+        switch finish {
+        case .ink: return [actionFill]
+        case .brushed: return [0x2C2C32, 0x080809].map(Color.init(foilRGB:))
+        case .folded: return Self.pearl
+        case .chrome:
+            return [0xFFFFFF, 0xD9DADE, 0xA5A6AE, 0xE7E8EB, 0xFCFCFC, 0xB5B6BB].map(Color.init(foilRGB:))
+        }
+    }
+
+    private static let pearl: [Color] = [
+        0xEDEEF0, 0xBCBEC4, 0xE0E0E1, 0xF5F5F7, 0xBCBEC4, 0xF7F7FA,
+        0xD2D2D9, 0xF5F6FA, 0xFAFAFA, 0xE1E1E6, 0xB8BAC0, 0xEDEEF0
+    ].map(Color.init(foilRGB:))
 
     // The sheen runs across the metal. Vertical grain variation stays within
     // the contrast bounds checked at both ends of each gradient segment.
@@ -41,9 +59,13 @@ struct FoilPalette: Equatable {
                 ? [0xA2A4A9, 0xDADCDF, 0xB6B8BD, 0xECECEF, 0xA6A8AE]
                 : [0xC4C5CA, 0xF6F6F8, 0xD6D7DB, 0xFCFCFD, 0xC2C4C9]
         case .folded:
-            stops = dark ? [0x17171A, 0x45464F, 0x111114] : [0xCDCED4, 0xFBFBFD, 0xC9CAD0]
+            if !dark { return Self.pearl }
+            stops = [
+                0x111217, 0x43444A, 0x121215, 0x08090A, 0x42434B, 0x16171C,
+                0x35363A, 0x0E0F13, 0x030406, 0x24252B, 0x4B4C52, 0x111217
+            ]
         case .chrome:
-            stops = [0x0A0A0B, 0x303036, 0x080809]
+            stops = dark ? [0x27272B, 0x101013, 0x050506] : [0x34343B, 0x18181B, 0x080809]
         }
         return stops.map(Color.init(foilRGB:))
     }

@@ -2,6 +2,7 @@ import Carbon.HIToolbox
 import SwiftUI
 
 struct KeyRecorderView: View {
+    @Environment(\.foilPalette) private var palette
     @Binding var keyCode: UInt16
     @Binding var modifiers: UInt64
     @Binding var label: String
@@ -13,12 +14,12 @@ struct KeyRecorderView: View {
                 isRecording = true
             } label: {
                 Text(isRecording ? "Press a key..." : (label.isEmpty ? "Record shortcut" : label))
-                    .foregroundStyle(isRecording ? Color.accentColor : Color.primary)
+                    .foregroundStyle(palette.text)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background(
                         RoundedRectangle(cornerRadius: 6)
-                            .stroke(isRecording ? Color.accentColor : Color.secondary.opacity(0.3))
+                            .stroke(isRecording ? palette.text : palette.outline, lineWidth: isRecording ? 2 : 1)
                     )
             }
             .buttonStyle(.plain)

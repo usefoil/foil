@@ -224,8 +224,13 @@ struct FoilSidebarView: View {
             .foregroundStyle(selection == section ? palette.actionText : palette.headerText)
             .background {
                 if selection == section {
-                    RoundedRectangle(cornerRadius: 7)
-                        .fill(palette.actionFill)
+                    FoilActionSurface(palette: palette)
+                        .clipShape(.rect(cornerRadius: 7))
+                        .overlay {
+                            if palette.finish == .folded && !palette.flat {
+                                RoundedRectangle(cornerRadius: 7).strokeBorder(palette.headerText)
+                            }
+                        }
                 }
             }
         }
@@ -256,12 +261,10 @@ struct FoilSidebarView: View {
         case .running:
             Image(systemName: "circle.fill")
                 .font(.system(size: 8))
-                .foregroundStyle(.green)
                 .accessibilityHidden(true)
         case .error:
             Image(systemName: "exclamationmark.circle.fill")
                 .font(.system(size: 12))
-                .foregroundStyle(.red)
                 .accessibilityHidden(true)
         }
     }

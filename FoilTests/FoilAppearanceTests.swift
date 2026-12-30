@@ -119,6 +119,7 @@ final class FoilAppearanceTests: XCTestCase {
                     if palette.flat {
                         XCTAssertEqual(palette.surfaceColors, [palette.paper], context)
                         XCTAssertEqual(palette.grainOpacity, 0, context)
+                        XCTAssertEqual(palette.actionColors, [palette.actionFill], context)
                     } else {
                         XCTAssertGreaterThan(palette.surfaceColors.count, 1, context)
                     }
@@ -129,8 +130,17 @@ final class FoilAppearanceTests: XCTestCase {
                     for background in [palette.paper, palette.subtle] {
                         try checkContrast(palette.text, on: background, context: context)
                         try checkContrast(palette.secondary, on: background, context: context)
+                        try checkContrast(palette.success, on: background, context: context)
+                        try checkContrast(palette.warning, on: background, context: context)
                     }
                     try checkContrast(palette.actionText, on: palette.actionFill, context: context)
+                    for stop in palette.actionColors {
+                        try checkContrast(palette.actionText, on: stop, context: context)
+                    }
+                    if finish == .folded || palette.flat {
+                        try checkContrast(palette.headerText, on: palette.subtle, context: context)
+                        try checkContrast(palette.headerSecondary, on: palette.subtle, context: context)
+                    }
                     for (index, stop) in palette.surfaceColors.enumerated() {
                         // FoilSurface overlays black grain. Check bare and fully covered pixels.
                         for opacity in Set([0, palette.grainOpacity]) {
@@ -141,6 +151,26 @@ final class FoilAppearanceTests: XCTestCase {
                     }
                 }
             }
+        }
+    }
+
+    func testDistinctMetalSurfacesAdaptWithoutChangingStoredFinish() throws {
+        let store = try makeDefaults()
+        let preference = FoilThemePreference(defaults: store)
+        var lightSurfaces = Set<[Color]>()
+        var darkSurfaces = Set<[Color]>()
+        for finish in FoilFinish.allCases {
+            preference.finish = finish
+            let writes = store.writes
+            let light = FoilPalette(finish: preference.finish, scheme: .light, contrast: .standard)
+            let dark = FoilPalette(finish: preference.finish, scheme: .dark, contrast: .standard)
+            XCTAssertNotEqual(light.surfaceColors, dark.surfaceColors)
+            XCTAssertEqual(light.text, dark.paper)
+            XCTAssertEqual(dark.text, light.paper)
+            XCTAssertTrue(lightSurfaces.insert(light.surfaceColors).inserted)
+            XCTAssertTrue(darkSurfaces.insert(dark.surfaceColors).inserted)
+            XCTAssertEqual(preference.finish, finish)
+            XCTAssertEqual(store.writes, writes)
         }
     }
 

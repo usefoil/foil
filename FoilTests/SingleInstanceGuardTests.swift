@@ -321,7 +321,7 @@ final class SingleInstanceGuardTests: XCTestCase {
         XCTAssertEqual(Set(sections), Set(FoilAppSection.allCases))
     }
 
-    func testStudioPaletteKeepsAccentTextLegibleInBothAppearances() throws {
+    func testPaletteKeepsTextLegibleInBothAppearances() throws {
         func luminance(_ color: Color, in appearance: NSAppearance) throws -> CGFloat {
             var resolved: NSColor?
             appearance.performAsCurrentDrawingAppearance {
@@ -337,8 +337,9 @@ final class SingleInstanceGuardTests: XCTestCase {
         }
         for name in [NSAppearance.Name.aqua, .darkAqua] {
             let appearance = try XCTUnwrap(NSAppearance(named: name))
-            let foreground = try luminance(FoilTheme.deepTeal, in: appearance)
-            for surface in [FoilTheme.windowBackground, FoilTheme.selection, FoilTheme.panelBackground] {
+            let palette = FoilPalette(finish: .ink, scheme: name == .darkAqua ? .dark : .light, contrast: .standard)
+            let foreground = try luminance(palette.text, in: appearance)
+            for surface in [palette.paper, palette.subtle, palette.actionText] {
                 let background = try luminance(surface, in: appearance)
                 XCTAssertEqual(foreground > background, name == .darkAqua)
                 let contrast = (max(foreground, background) + 0.05) / (min(foreground, background) + 0.05)

@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct VocabularyApprovalInboxView: View {
+    @Environment(\.foilPalette) private var palette
     @Bindable var appState: AppState
     @Environment(\.dismiss) private var dismiss
 
@@ -54,12 +55,13 @@ struct VocabularyApprovalInboxView: View {
             }
         }
         .frame(minWidth: 680, minHeight: 520)
-        .background(FoilTheme.windowBackground)
+        .background(palette.paper)
         .accessibilityIdentifier("agentApprovals.reviewView")
     }
 }
 
 private struct VocabularyProposalEditorCard: View {
+    @Environment(\.foilPalette) private var palette
     @Bindable var appState: AppState
     let proposal: VocabularyProposal
     @State private var draft: ProposalDraft
@@ -134,7 +136,7 @@ private struct VocabularyProposalEditorCard: View {
                         .font(.headline)
                     Spacer()
                     Text(proposal.createdAt, style: .relative)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                 }
 
                 Picker("Scope", selection: $draft.scopeID) {
@@ -151,7 +153,7 @@ private struct VocabularyProposalEditorCard: View {
                         systemImage: "exclamationmark.triangle"
                     )
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(palette.warning)
                 }
                 if hasPendingRescopeRequest {
                     Label(
@@ -159,7 +161,7 @@ private struct VocabularyProposalEditorCard: View {
                         systemImage: "exclamationmark.triangle"
                     )
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(palette.warning)
                 }
 
                 ForEach($draft.corrections) { $correction in
@@ -200,19 +202,19 @@ private struct VocabularyProposalEditorCard: View {
                             .help("For a multiword spoken form, match spaces or punctuation between words, such as super base and super-base.")
                     }
                     .padding(10)
-                    .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+                    .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
                 }
 
                 if let preview {
                     if preview.valid {
                         Label("Valid with the current correction engine", systemImage: "checkmark.circle")
                             .font(.caption)
-                            .foregroundStyle(.green)
+                            .foregroundStyle(palette.success)
                     } else {
                         ForEach(Array(preview.issues.enumerated()), id: \.offset) { _, issue in
                             Label(issue.message, systemImage: "exclamationmark.triangle")
                                 .font(.caption)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(palette.warning)
                         }
                     }
                     ForEach(Array(preview.examples.enumerated()), id: \.offset) { _, example in
@@ -225,7 +227,7 @@ private struct VocabularyProposalEditorCard: View {
                 if let message = appState.agentAccessProposalInboxErrorMessage {
                     Text(message)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(palette.warning)
                         .accessibilityIdentifier("agentProposals.error")
                 }
 
@@ -236,7 +238,7 @@ private struct VocabularyProposalEditorCard: View {
                     Button("Apply reviewed corrections") {
                         appState.applyAgentAccessProposal(id: proposal.id)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(FoilPrimaryButtonStyle())
                     .disabled(!canApply)
                     .accessibilityIdentifier("agentProposals.apply.\(proposal.id)")
                     Spacer()
@@ -256,7 +258,7 @@ private struct VocabularyProposalEditorCard: View {
                         : "Local corrections are off. Applying saves these entries but does not turn them on."
                 )
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
             }
             .padding(4)
         }
@@ -310,6 +312,7 @@ private struct SpokenFormDraft: Identifiable {
 }
 
 private struct AgentAccessActionCard: View {
+    @Environment(\.foilPalette) private var palette
     @Bindable var appState: AppState
     let record: AgentAccessActionRecord
 
@@ -320,21 +323,21 @@ private struct AgentAccessActionCard: View {
                     Label("Agent requests a change", systemImage: "checkmark.shield")
                         .font(.headline)
                     Spacer()
-                    Text(record.createdAt, style: .relative).foregroundStyle(.secondary)
+                    Text(record.createdAt, style: .relative).foregroundStyle(palette.secondary)
                 }
                 actionDetail(record)
                 Text("Request ID: \(record.request.requestID)")
                     .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .textSelection(.enabled)
                 if let message = appState.agentAccessActionErrorMessage {
-                    Text(message).font(.caption).foregroundStyle(.red)
+                    Text(message).font(.caption).foregroundStyle(palette.warning)
                 }
                 HStack {
                     Button(record.state == .approvedPendingApply ? "Retry approved change" : "Approve change") {
                         appState.decideAgentAccessAction(id: record.id, approve: true)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(FoilPrimaryButtonStyle())
                     .disabled(!canApprove(record))
                     .accessibilityIdentifier("agentActions.approve.\(record.id)")
                     Button(record.state == .approvedPendingApply ? "Stop retrying" : "Reject", role: .destructive) {
@@ -344,7 +347,7 @@ private struct AgentAccessActionCard: View {
                 }
                 if record.state == .approvedPendingApply {
                     Text("Your approval was saved, but Foil has not confirmed the change. Retry after resolving the error. Stopping retries does not undo a change that may already have applied.")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(palette.warning)
                 }
             }
             .padding(4)
@@ -368,23 +371,23 @@ private struct AgentAccessActionCard: View {
                 if let preview = appState.agentAccessProposalPreviews[proposal.id], !preview.valid {
                     ForEach(Array(preview.issues.enumerated()), id: \.offset) { _, issue in
                         Label(issue.message, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(palette.warning)
                     }
                 }
                 if (proposal.reviewHash ?? proposal.requestHash) != record.targetDigest {
                     Label("This proposal changed after the action request. Apply it in the proposal review, or ask the agent for a new request.",
                           systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(palette.warning)
                 }
                 if record.state == .approvedPendingApply,
                    appState.appliedVocabularyProposalReceipts.contains(where: {
                        $0.proposalID == proposal.id && $0.requestID == proposal.requestID
                    }) {
                     Text("This proposal is already in Vocabulary. Retry records the completed change in the action audit.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(palette.secondary)
                 }
                 Text("Applying saves local corrections. It does not turn on local corrections.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.secondary)
             } else {
                 Label("The proposal is unavailable.", systemImage: "exclamationmark.triangle")
             }
@@ -399,14 +402,14 @@ private struct AgentAccessActionCard: View {
                 ) {
                     Label("Already assigned to \(existingGroup.name). Remove that assignment in Settings before approving this request.",
                           systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(palette.warning)
                 }
             }
             Text("This group starts with Foil's standard raw cleanup settings. Assigning an app changes its Cleanup Group routing and where scoped local corrections run.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(palette.secondary)
             if (try? AgentAccessAppTargeting.resolve(paths: request.appPaths ?? [])) == nil {
                 Label("An app path is unavailable or cannot be assigned on this Mac.", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(palette.warning)
             }
         case .rescopeProposal:
             if let proposal = appState.agentAccessProposals.first(where: { $0.id == request.proposalID }) {
@@ -421,12 +424,12 @@ private struct AgentAccessActionCard: View {
                     Text(path).font(.caption.monospaced()).textSelection(.enabled)
                 }
                 Text("This changes the pending proposal in place. It does not apply the corrections; review and apply the proposal separately.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.secondary)
                 if (proposal.reviewHash ?? proposal.requestHash) != record.targetDigest &&
                    (proposal.reviewHash ?? proposal.requestHash) != record.resultDigest {
                     Label("The proposal changed after this request. Ask the agent for a new scope request.",
                           systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(palette.warning)
                 }
             } else {
                 Label("The proposal is unavailable.", systemImage: "exclamationmark.triangle")
@@ -436,7 +439,7 @@ private struct AgentAccessActionCard: View {
                 .font(.subheadline.weight(.semibold))
             Text("Current: \(appState.localCorrectionSnapshot.isEnabled ? "On" : "Off") · Requested: \(request.enabled == true ? "On" : "Off")")
             Text("Scope: all enabled local correction rules; each rule still keeps its own app or Cleanup Group scope.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(palette.secondary)
         case .setCorrectionScope:
             if let correction = appState.vocabularyCorrections.first(where: {
                 $0.id.uuidString.lowercased() == request.correctionID?.lowercased()
@@ -446,9 +449,9 @@ private struct AgentAccessActionCard: View {
                 Text("Requested scope: \(scopeName(request.scopeID ?? ""))")
                 let current = appState.localCorrectionRule(forVocabularyCorrectionID: correction.id)
                 Text("Current scope: \(current.map { scopeName($0.group ?? "global") } ?? "No local rule")")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.secondary)
                 Text("The correction stays \(current?.enabled == true ? "On" : "Off"). Use a policy request to change its On/Off state.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.secondary)
             } else {
                 Label("The correction is unavailable.", systemImage: "exclamationmark.triangle")
             }
@@ -476,7 +479,7 @@ private struct AgentAccessActionCard: View {
                     .font(.caption)
                 } else {
                     Label("A requested correction is unavailable (\(policy.correctionID)).", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(palette.warning)
                 }
             }
             if let enabled = request.enabled {
@@ -491,10 +494,10 @@ private struct AgentAccessActionCard: View {
             ), model != record.targetDigest && model != record.resultDigest {
                 Label("Vocabulary or app routing changed after this request. Ask the agent for a new policy request.",
                       systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(palette.warning)
             }
             Text("Approving applies every listed policy together. No change is made until you approve inside Foil.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(palette.secondary)
         case .assignAppToGroup:
             let bundleID = request.appBundleID ?? ""
             let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
@@ -509,10 +512,10 @@ private struct AgentAccessActionCard: View {
                     displayName: displayName, bundleIdentifier: bundleID, appPath: appURL.path
                 )
                 Text("Current Cleanup Group: \(appState.resolveCleanupGroup(for: context).group.name)")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.secondary)
             }
             Text("This changes the app's Cleanup Group routing, including that group's cleanup settings and scoped local corrections.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(palette.secondary)
         }
     }
 

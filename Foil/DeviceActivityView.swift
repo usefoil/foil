@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DeviceActivityView: View {
+    @Environment(\.foilPalette) private var palette
     let server: WiFiDictationServer
     let revoke: (WiFiDevice) -> Void
     @State private var editing: WiFiDevice?
@@ -19,7 +20,7 @@ struct DeviceActivityView: View {
                             Text(label).font(.headline).textSelection(.enabled)
                                 .help("Device ID \(device.tag)")
                             if highlighted == device.id {
-                                Text("Just identified").foregroundStyle(.tint)
+                                Text("Just identified").foregroundStyle(palette.success).fontWeight(.semibold)
                             }
                             if let last = server.lastSeen[device.id] {
                                 Text("Last contact \(last, style: .relative) ago").font(.caption)
@@ -30,6 +31,7 @@ struct DeviceActivityView: View {
                                 Text("Last dictation \(last, style: .relative) ago").font(.caption)
                             }
                         }
+                        .foregroundStyle(palette.text)
                         Spacer()
                         Button("Rename") { editing = device }
                             .accessibilityLabel("Rename \(label)")
@@ -38,7 +40,7 @@ struct DeviceActivityView: View {
                     }
                 }
                 Text("In Foil on your iPhone, tap **Setup & tools → Identify on Mac** or dictate once to see its activity.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(palette.secondary)
             }
             .sheet(item: $editing) {
                 RenamePhone(server: server, device: $0)
@@ -56,14 +58,15 @@ struct DeviceActivityView: View {
         Section("Dictation activity") {
             let entries = server.activity.entries
             if entries.isEmpty {
-                Text("No recent activity").foregroundStyle(.secondary)
+                Text("No recent activity").foregroundStyle(palette.secondary)
             } else {
                 ForEach(entries.prefix(showAll ? 100 : 5)) { entry in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(source(entry.phone)).fontWeight(.medium)
+                            Text(source(entry.phone)).fontWeight(.medium).foregroundStyle(palette.text)
                             Spacer()
                             Text(entry.event.rawValue)
+                                .foregroundStyle(eventColor(entry.event))
                         }
                         HStack {
                             Text(entry.date.formatted(date: .abbreviated, time: .standard))
@@ -71,7 +74,7 @@ struct DeviceActivityView: View {
                             Spacer()
                             Text("#" + entry.request.uuidString.prefix(8)).monospaced().textSelection(.enabled)
                         }
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(palette.secondary)
                     }
                 }
                 HStack {
@@ -83,7 +86,15 @@ struct DeviceActivityView: View {
                 }
             }
             Text("Last 100 events on this Mac. No audio or transcript text.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(palette.secondary)
+        }
+    }
+
+    private func eventColor(_ event: DictationActivity.Event) -> Color {
+        switch event {
+        case .identified, .ready, .returned, .transcribed: palette.success
+        case .unavailable, .failed: palette.warning
+        case .noSpeech, .busy, .cancelled, .disconnected: palette.secondary
         }
     }
 
@@ -94,6 +105,7 @@ struct DeviceActivityView: View {
 }
 
 private struct RenamePhone: View {
+    @Environment(\.foilPalette) private var palette
     let server: WiFiDictationServer
     let device: WiFiDevice
     @State private var name: String
@@ -108,13 +120,16 @@ private struct RenamePhone: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Rename iPhone").font(.headline).foregroundStyle(FoilTheme.deepTeal)
+            Text("Rename iPhone").font(.headline).foilSectionHeader(palette)
             TextField("iPhone name", text: $name)
                 .textFieldStyle(.roundedBorder)
-                .foregroundStyle(.primary)
+                .foregroundStyle(palette.text)
             let error = server.nameError(name, for: device.id)
-            if let error { Text(error).foregroundStyle(.secondary) }
-            if failed { Text("Couldn’t save this name. Check Keychain access and try again.") }
+            if let error { Text(error).foregroundStyle(palette.warning) }
+            if failed {
+                Text("Couldn’t save this name. Check Keychain access and try again.")
+                    .foregroundStyle(palette.warning)
+            }
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -124,12 +139,13 @@ private struct RenamePhone: View {
                         dismiss()
                     } catch { failed = true }
                 }
+                .buttonStyle(FoilPrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
                 .disabled(error != nil || name.trimmingCharacters(in: .whitespaces) == device.name)
             }
         }
         .padding(20)
         .frame(width: 360)
-        .background(FoilTheme.windowBackground)
+        .background(palette.paper)
     }
 }

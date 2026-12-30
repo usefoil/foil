@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct UsageInsightsView: View {
+    @Environment(\.foilPalette) private var palette
     @Bindable var appState: AppState
     let usageEventStore: UsageEventStore
     @State private var refreshCounter = 0
@@ -42,7 +43,8 @@ struct UsageInsightsView: View {
             .frame(maxWidth: 900, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(FoilTheme.windowBackground)
+        .foregroundStyle(palette.text)
+        .background(palette.paper)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("usageInsights.root")
     }
@@ -50,34 +52,32 @@ struct UsageInsightsView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Insights")
-                .font(.largeTitle.weight(.semibold))
-                .foregroundStyle(FoilTheme.deepTeal)
+                .font(.largeTitle.bold())
+                .accessibilityAddTraits(.isHeader)
             Text("Local usage metrics from dictation sessions.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.headerSecondary)
                 .accessibilityIdentifier("usageInsights.subtitle")
         }
+        .foilSectionHeader(palette)
     }
 
     private var controls: some View {
         HStack(spacing: 14) {
             Toggle("Usage metrics", isOn: usageMetricsBinding)
                 .toggleStyle(.switch)
+                .tint(palette.text)
                 .accessibilityIdentifier("usageInsights.metricsToggle")
 
-            Button("Delete Usage Metrics", action: deleteUsageMetrics)
+            Button("Delete Usage Metrics", role: .destructive, action: deleteUsageMetrics)
                 .disabled(summary.totalSessions == 0)
-                .foregroundStyle(.red)
+                .foregroundStyle(palette.warning)
                 .accessibilityIdentifier("usageInsights.deleteButton")
 
             Spacer()
         }
         .padding(12)
-        .background(FoilTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FoilTheme.separator, lineWidth: 1)
-        }
+        .modifier(InsightsPanel(palette: palette))
     }
 
     private var disabledBanner: some View {
@@ -88,10 +88,10 @@ struct UsageInsightsView: View {
             Image(systemName: "pause.circle.fill")
         }
         .font(.callout)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(palette.secondary)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.yellow.opacity(0.16), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(palette.subtle, in: .rect(cornerRadius: 13))
         .accessibilityIdentifier("usageInsights.disabledState")
     }
 
@@ -100,16 +100,12 @@ struct UsageInsightsView: View {
             Text("No usage metrics yet")
                 .font(.headline)
             Text("Start dictating with usage metrics enabled to see words, sessions, trends, and top apps.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FoilTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FoilTheme.separator, lineWidth: 1)
-        }
+        .modifier(InsightsPanel(palette: palette))
         .accessibilityIdentifier("usageInsights.emptyState")
     }
 
@@ -126,19 +122,15 @@ struct UsageInsightsView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
             Text(value)
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(palette.text)
                 .monospacedDigit()
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FoilTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FoilTheme.separator, lineWidth: 1)
-        }
+        .modifier(InsightsPanel(palette: palette))
         .accessibilityIdentifier(identifier)
     }
 
@@ -151,16 +143,18 @@ struct UsageInsightsView: View {
                     HStack(spacing: 12) {
                         Text(Self.shortDateFormatter.string(from: bucket.startDate))
                             .frame(width: 76, alignment: .leading)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                         ProgressView(value: Double(bucket.wordCount), total: Double(maxTrendWords))
+                            .tint(palette.text)
                             .frame(maxWidth: .infinity)
+                            .accessibilityLabel("Words relative to the busiest day")
                         Text("\(bucket.wordCount.formatted()) words")
                             .monospacedDigit()
                             .frame(width: 92, alignment: .trailing)
                         Text("\(bucket.sessionCount) sessions")
                             .monospacedDigit()
                             .frame(width: 78, alignment: .trailing)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                     }
                     .font(.caption)
                     .accessibilityIdentifier("usageInsights.trend.\(Self.isoDayFormatter.string(from: bucket.startDate))")
@@ -168,11 +162,7 @@ struct UsageInsightsView: View {
             }
         }
         .padding(16)
-        .background(FoilTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FoilTheme.separator, lineWidth: 1)
-        }
+        .modifier(InsightsPanel(palette: palette))
         .accessibilityIdentifier("usageInsights.trend")
     }
 
@@ -190,21 +180,17 @@ struct UsageInsightsView: View {
                         Text("\(app.wordCount.formatted()) words")
                             .monospacedDigit()
                         Text("\(app.sessionCount) sessions")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                             .monospacedDigit()
                             .frame(width: 82, alignment: .trailing)
                     }
                     .padding(.vertical, 8)
-                    Divider()
+                    palette.divider.frame(height: 1).accessibilityHidden(true)
                 }
             }
         }
         .padding(16)
-        .background(FoilTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FoilTheme.separator, lineWidth: 1)
-        }
+        .modifier(InsightsPanel(palette: palette))
         .accessibilityIdentifier("usageInsights.topApps")
     }
 
@@ -258,5 +244,19 @@ struct UsageInsightsView: View {
         let allowed = CharacterSet.alphanumerics
         let scalars = value.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
         return String(scalars).lowercased()
+    }
+}
+
+private struct InsightsPanel: ViewModifier {
+    let palette: FoilPalette
+
+    func body(content: Content) -> some View {
+        content
+            .background(palette.paper, in: .rect(cornerRadius: 13))
+            .overlay {
+                RoundedRectangle(cornerRadius: 13)
+                    .strokeBorder(palette.outline)
+                    .allowsHitTesting(false)
+            }
     }
 }

@@ -141,18 +141,7 @@ struct FoilApp: App {
             } else {
                 FoilSetupSurface(width: 430, minHeight: 260) {
                     VStack(alignment: .leading, spacing: 18) {
-                        HStack(alignment: .center, spacing: 12) {
-                            FoilCylinderMark(size: 38)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Local whisper.cpp")
-                                    .font(.title2.weight(.semibold))
-                                    .foregroundStyle(FoilTheme.deepTeal)
-                                Text("Local transcription setup")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                        }
+                        FoilSetupHeader(title: "Local whisper.cpp", detail: "Local transcription setup")
 
                         FoilSetupPanel {
                             Text("This preset uses the local server configured in Settings and does not save or send credentials.")

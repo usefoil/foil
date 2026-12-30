@@ -15,6 +15,8 @@ enum HistoryTransformResult: Equatable {
 }
 
 struct HistoryPopoverView: View {
+    @Environment(\.foilPalette) private var palette
+
     enum Filter: String, CaseIterable {
         case all = "All"
         case successful = "Successful"
@@ -79,6 +81,7 @@ struct HistoryPopoverView: View {
     }
 
     private struct VocabularyCorrectionPopover: View {
+        @Environment(\.foilPalette) private var palette
         let draft: VocabularyCorrectionDraft
         let canShowSaveAndReclean: Bool
         let onCancel: () -> Void
@@ -120,7 +123,7 @@ struct HistoryPopoverView: View {
                 HStack {
                     Label("Vocabulary", systemImage: "text.badge.plus")
                         .font(.headline)
-                        .foregroundStyle(.primary)
+                        .accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button {
                         isSavingAndRecleaning = false
@@ -134,6 +137,7 @@ struct HistoryPopoverView: View {
                     .accessibilityLabel("Cancel")
                     .accessibilityIdentifier("history.vocabulary.cancelButton")
                 }
+                .foilSectionHeader(palette)
 
                 HStack(spacing: 6) {
                     ForEach(VocabularySaveMode.allCases) { mode in
@@ -144,7 +148,7 @@ struct HistoryPopoverView: View {
                             Text(mode.rawValue)
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(HistoryFilterStyle(selected: saveMode == mode))
                         .controlSize(.small)
                         .accessibilityAddTraits(saveMode == mode ? .isSelected : [])
                         .accessibilityValue(saveMode == mode ? "Selected" : "Not selected")
@@ -189,7 +193,7 @@ struct HistoryPopoverView: View {
                 if let saveError {
                     Text(saveError)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(palette.warning)
                         .accessibilityIdentifier("history.vocabulary.error")
                 }
 
@@ -200,6 +204,7 @@ struct HistoryPopoverView: View {
                     } label: {
                         Label(saveButtonTitle, systemImage: "checkmark")
                     }
+                    .buttonStyle(FoilPrimaryButtonStyle())
                     .disabled(!canSave || isFormIncomplete)
                     .keyboardShortcut(.defaultAction)
                     .controlSize(.regular)
@@ -225,8 +230,8 @@ struct HistoryPopoverView: View {
             }
             .padding(14)
             .frame(width: 360)
-            .background(Color(nsColor: .windowBackgroundColor))
-            .foregroundStyle(.primary)
+            .background(palette.paper)
+            .foregroundStyle(palette.text)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
 
@@ -234,7 +239,7 @@ struct HistoryPopoverView: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(title)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                 content()
             }
         }
@@ -373,10 +378,9 @@ struct HistoryPopoverView: View {
                 if let original = history.lastRecoverableOriginalText {
                     originalRecoveryBar(original)
                 }
-                Divider()
             }
             searchAndFilters
-            Divider()
+            palette.divider.frame(height: 1).accessibilityHidden(true)
             if filteredRecords.isEmpty {
                 emptyState
             } else {
@@ -385,6 +389,8 @@ struct HistoryPopoverView: View {
         }
         .accessibilityIdentifier("history.root")
         .frame(minWidth: 420, idealWidth: 560, minHeight: 420, idealHeight: 560)
+        .foregroundStyle(palette.text)
+        .background(palette.paper)
         .alert("Clear History?", isPresented: $isShowingClearConfirmation) {
             Button("Clear History", role: .destructive) {
                 history.clear()
@@ -503,10 +509,11 @@ struct HistoryPopoverView: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text("History")
-                    .font(.headline)
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
                 Text(history.isPersistenceEnabled ? "\(history.records.count) of \(history.retentionLimit) stored" : "History storage off")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.headerSecondary)
             }
 
             Spacer()
@@ -515,12 +522,20 @@ struct HistoryPopoverView: View {
                 copy(history.exportMarkdown())
             } label: {
                 Label("Export", systemImage: "square.and.arrow.up")
+                    .padding(.horizontal, 6)
+                    .frame(minHeight: 24)
+                    .contentShape(Rectangle())
             }
             .accessibilityIdentifier("history.exportButton")
             .disabled(history.records.isEmpty)
 
-            Button("Clear", role: .destructive) {
+            Button(role: .destructive) {
                 isShowingClearConfirmation = true
+            } label: {
+                Text("Clear")
+                    .padding(.horizontal, 6)
+                    .frame(minHeight: 24)
+                    .contentShape(Rectangle())
             }
             .accessibilityIdentifier("history.clearButton")
             .disabled(!history.canClear)
@@ -541,24 +556,30 @@ struct HistoryPopoverView: View {
                 .disabled(filteredRecords.isEmpty)
             } label: {
                 Image(systemName: "ellipsis.circle")
+                    .frame(minWidth: 24, minHeight: 24)
+                    .contentShape(Rectangle())
             }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
             .accessibilityIdentifier("history.moreMenu")
             .accessibilityLabel("More actions")
         }
-        .padding(12)
+        .buttonStyle(.plain)
+        .tint(palette.headerText)
+        .foilSectionHeader(palette)
         .accessibilityIdentifier("history.header")
     }
 
     private func originalRecoveryBar(_ original: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.uturn.backward.circle")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Latest original is available")
                     .font(.caption.weight(.semibold))
                 Text("Kept in memory until Foil quits or History is cleared.")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
             }
             Spacer()
             Button("Copy original") {
@@ -568,7 +589,7 @@ struct HistoryPopoverView: View {
             .accessibilityIdentifier("history.original.copyButton")
         }
         .padding(.horizontal, 12)
-        .padding(.bottom, 10)
+        .padding(.top, 10)
         .accessibilityIdentifier("history.original.recoveryBar")
     }
 
@@ -576,7 +597,7 @@ struct HistoryPopoverView: View {
         VStack(spacing: 8) {
             HStack {
                 Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                 TextField("Search transcriptions...", text: $searchText)
                     .textFieldStyle(.plain)
                     .accessibilityIdentifier("history.searchField")
@@ -585,10 +606,19 @@ struct HistoryPopoverView: View {
                         searchText = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search")
                 }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(palette.subtle, in: .rect(cornerRadius: 8))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(palette.outline)
+                    .allowsHitTesting(false)
             }
 
             HStack {
@@ -596,7 +626,7 @@ struct HistoryPopoverView: View {
                     Button(filter.rawValue) {
                         self.filter = filter
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(HistoryFilterStyle(selected: self.filter == filter))
                     .controlSize(.small)
                     .accessibilityAddTraits(self.filter == filter ? .isSelected : [])
                     .accessibilityValue(self.filter == filter ? "Selected" : "Not selected")
@@ -609,7 +639,7 @@ struct HistoryPopoverView: View {
                     Button("All apps") {
                         sourceAppFilter = nil
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(HistoryFilterStyle(selected: sourceAppFilter == nil))
                     .controlSize(.small)
                     .accessibilityIdentifier("history.appFilter.allApps")
                     .accessibilityAddTraits(sourceAppFilter == nil ? .isSelected : [])
@@ -619,7 +649,7 @@ struct HistoryPopoverView: View {
                         Button(appName) {
                             sourceAppFilter = appName
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(HistoryFilterStyle(selected: sourceAppFilter == appName))
                         .controlSize(.small)
                         .accessibilityIdentifier("history.appFilter.\(appName)")
                         .accessibilityAddTraits(sourceAppFilter == appName ? .isSelected : [])
@@ -637,14 +667,14 @@ struct HistoryPopoverView: View {
             Spacer()
             Image(systemName: emptyStateImage)
                 .font(.title2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
             Text(emptyStateTitle)
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.text)
                 .accessibilityIdentifier("history.emptyState.title")
             Text(emptyStateDetail)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 280)
                 .accessibilityIdentifier("history.emptyState.detail")
@@ -702,7 +732,7 @@ struct HistoryPopoverView: View {
             LazyVStack(spacing: 0) {
                 ForEach(filteredRecords) { record in
                     recordRow(record)
-                    Divider()
+                    palette.divider.frame(height: 1).accessibilityHidden(true)
                 }
             }
         }
@@ -711,7 +741,7 @@ struct HistoryPopoverView: View {
     private func recordRow(_ record: TranscriptionRecord) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: record.isFailure ? "exclamationmark.triangle.fill" : "text.bubble")
-                .foregroundStyle(record.isFailure ? .red : .secondary)
+                .foregroundStyle(record.isFailure ? palette.warning : palette.secondary)
                 .font(.caption)
                 .padding(.top, 3)
 
@@ -729,7 +759,7 @@ struct HistoryPopoverView: View {
                     }
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 Button {
                     selectedRecord = record
                     editedText = record.text ?? ""
@@ -765,7 +795,7 @@ struct HistoryPopoverView: View {
                     if transcriptNeedsEllipsis(text) {
                         Text("...")
                             .font(.body)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                     }
                 }
 
@@ -774,7 +804,7 @@ struct HistoryPopoverView: View {
                         Text(selectedText)
                             .font(.caption)
                             .lineLimit(1)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                             .accessibilityIdentifier("history.vocabulary.selectedText")
 
                         Button {
@@ -814,14 +844,14 @@ struct HistoryPopoverView: View {
                         Text("Transforming with \(pendingHistoryTransform?.kind.displayName ?? "selected action")...")
                     }
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .accessibilityIdentifier("history.transform.progress")
                 }
 
                 if historyTransformError?.recordID == record.id, let message = historyTransformError?.message {
                     Text(message)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(palette.warning)
                         .accessibilityIdentifier("history.transform.error")
                 }
             }
@@ -831,7 +861,7 @@ struct HistoryPopoverView: View {
                 .lineLimit(3)
                 .font(.body)
                 .textSelection(.enabled)
-                .foregroundStyle(.red)
+                .foregroundStyle(palette.warning)
         }
     }
 
@@ -843,17 +873,18 @@ struct HistoryPopoverView: View {
             Text(token.text)
                 .font(.body)
                 .lineLimit(1)
-                .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                .foregroundStyle(isSelected ? palette.paper : palette.text)
                 .padding(.horizontal, 3)
                 .padding(.vertical, 1)
                 .background(
-                    isSelected ? Color.accentColor.opacity(0.16) : Color.yellow.opacity(0.12),
+                    isSelected ? palette.text : palette.subtle,
                     in: RoundedRectangle(cornerRadius: 4, style: .continuous)
                 )
         }
         .buttonStyle(.plain)
         .help("Select \(token.correctionText) for Vocabulary")
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("history.row.transcriptVocabularyToken")
         .accessibilityLabel("\(isSelected ? "Selected" : "Select") \(token.correctionText) for Vocabulary")
     }
@@ -973,7 +1004,7 @@ struct HistoryPopoverView: View {
                 Spacer()
                 Text(record.relativeTimestamp)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
             }
 
             if let text = record.text {
@@ -1020,6 +1051,7 @@ struct HistoryPopoverView: View {
                 Text(record.error ?? "")
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(palette.warning)
                     .accessibilityIdentifier("history.detail.error")
 
                 if record.audioFileURL != nil {
@@ -1033,7 +1065,7 @@ struct HistoryPopoverView: View {
                 }
             }
 
-            Divider()
+            palette.divider.frame(height: 1).accessibilityHidden(true)
 
             if pendingDetailDeleteRecord?.id == record.id {
                 VStack(alignment: .leading, spacing: 8) {
@@ -1041,7 +1073,7 @@ struct HistoryPopoverView: View {
                         .font(.callout.weight(.semibold))
                     Text("This removes the selected transcript and any retained failed-audio retry file from this Mac.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                     HStack {
                         Button("Confirm Delete", role: .destructive) {
                             history.delete(id: record.id)
@@ -1058,7 +1090,12 @@ struct HistoryPopoverView: View {
                     .buttonStyle(.borderless)
                 }
                 .padding(10)
-                .background(.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                .background(palette.subtle, in: .rect(cornerRadius: 8))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(palette.warning)
+                        .allowsHitTesting(false)
+                }
                 .accessibilityIdentifier("history.detail.deleteConfirmation")
             }
 
@@ -1076,6 +1113,7 @@ struct HistoryPopoverView: View {
                 Button("Done") {
                     selectedRecord = nil
                 }
+                .buttonStyle(FoilPrimaryButtonStyle())
                 .accessibilityIdentifier("history.detail.doneButton")
                 .frame(minHeight: 18)
                 .keyboardShortcut(.defaultAction)
@@ -1084,6 +1122,8 @@ struct HistoryPopoverView: View {
         .padding(18)
         .frame(width: 520)
         .frame(minHeight: 320)
+        .foregroundStyle(palette.text)
+        .background(palette.paper)
         .onAppear {
             editedText = record.text ?? ""
         }
@@ -1183,7 +1223,27 @@ struct HistoryPopoverView: View {
     }
 }
 
+private struct HistoryFilterStyle: ButtonStyle {
+    @Environment(\.foilPalette) private var palette
+    let selected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(selected ? .semibold : .regular))
+            .foregroundStyle(selected ? palette.paper : palette.text)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(selected ? palette.text : palette.subtle, in: Capsule())
+            .overlay {
+                Capsule().strokeBorder(configuration.isPressed ? palette.text : palette.outline)
+                    .allowsHitTesting(false)
+            }
+            .contentShape(Capsule())
+    }
+}
+
 private struct EditableTranscriptTextView: NSViewRepresentable {
+    @Environment(\.foilPalette) private var palette
     @Binding var text: String
     let accessibilityIdentifier: String
 
@@ -1195,7 +1255,6 @@ private struct EditableTranscriptTextView: NSViewRepresentable {
         let scrollView = NSScrollView()
         scrollView.hasVerticalScroller = true
         scrollView.drawsBackground = true
-        scrollView.backgroundColor = .textBackgroundColor
         scrollView.borderType = .bezelBorder
 
         let textView = NSTextView()
@@ -1207,8 +1266,6 @@ private struct EditableTranscriptTextView: NSViewRepresentable {
         textView.isRichText = false
         textView.importsGraphics = false
         textView.font = .systemFont(ofSize: NSFont.systemFontSize)
-        textView.textColor = .labelColor
-        textView.backgroundColor = .textBackgroundColor
         textView.drawsBackground = true
         textView.minSize = NSSize(width: 0, height: 0)
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
@@ -1220,6 +1277,7 @@ private struct EditableTranscriptTextView: NSViewRepresentable {
         textView.setAccessibilityIdentifier(accessibilityIdentifier)
 
         scrollView.documentView = textView
+        applyColors(to: textView, in: scrollView)
         return scrollView
     }
 
@@ -1227,10 +1285,20 @@ private struct EditableTranscriptTextView: NSViewRepresentable {
         guard let textView = scrollView.documentView as? NSTextView else { return }
         if textView.string != text {
             textView.string = text
+            textView.font = .systemFont(ofSize: NSFont.systemFontSize)
         }
-        textView.font = .systemFont(ofSize: NSFont.systemFontSize)
-        textView.textColor = .labelColor
-        textView.backgroundColor = .textBackgroundColor
+        applyColors(to: textView, in: scrollView)
+    }
+
+    private func applyColors(to textView: NSTextView, in scrollView: NSScrollView) {
+        let paper = NSColor(palette.paper)
+        let ink = NSColor(palette.text)
+        scrollView.backgroundColor = paper
+        textView.backgroundColor = paper
+        if textView.textColor != ink {
+            textView.textColor = ink
+            textView.insertionPointColor = ink
+        }
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {

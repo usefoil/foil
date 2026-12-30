@@ -1,15 +1,25 @@
 #!/usr/bin/env bash
-# Usage: scripts/render-theme-samples.sh /absolute/build-root /absolute/new-sample-directory
+# Usage: scripts/render-theme-samples.sh /absolute/build-root /absolute/new-sample-directory [finish [appearance]]
 # Creates a fresh, offscreen comparison using the actual unsigned Debug module.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [[ $# != 2 || $1 != /* || $2 != /* ]]; then
+if [[ $# -lt 2 || $# -gt 4 || $1 != /* || $2 != /* ]]; then
   echo 'Pass absolute paths for a build root and a new output directory.' >&2
   exit 2
 fi
 build_root="$1"
 output="$2"
+finish="${3:-all}"
+appearance="${4:-all}"
+case "$finish" in
+  all|ink|brushed|folded|chrome) ;;
+  *) echo 'Expected all, ink, brushed, folded or chrome.' >&2; exit 2 ;;
+esac
+case "$appearance" in
+  all|light|dark) ;;
+  *) echo 'Expected all, light or dark.' >&2; exit 2 ;;
+esac
 mkdir -p "$build_root"
 mkdir "$output"
 scratch="$(mktemp -d "$build_root/foil-samples.XXXXXXXX")"
@@ -30,8 +40,14 @@ products="$build_root/DerivedData/Build/Products/Debug"
 app="$products/Foil.app/Contents"
 version="$(plutil -extract CFBundleShortVersionString raw -o - "$app/Info.plist")"
 build="$(plutil -extract CFBundleVersion raw -o - "$app/Info.plist")"
+# Supply only the two version fields read by the expanded menu's footer.
+# The runner must never inherit Foil's bundle identifier or preferences domain.
+plutil -create xml1 "$scratch/version.plist"
+plutil -insert CFBundleShortVersionString -string "$version" "$scratch/version.plist"
+plutil -insert CFBundleVersion -string "$build" "$scratch/version.plist"
 xcrun swiftc -parse-as-library -warnings-as-errors -D DEBUG -module-cache-path "$build_root/SwiftModuleCache" \
   -I "$products" -F "$products" -Xlinker -rpath -Xlinker "$app/Frameworks" \
   -Xlinker -rpath -Xlinker "$app/MacOS" "$app/MacOS/Foil.debug.dylib" \
+  -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$scratch/version.plist" \
   tools/FoilThemeSamples.swift -o "$scratch/ThemeSamples"
-"$scratch/ThemeSamples" "$output" "$version" "$build" "$commit" "$status" "$scratch"
+"$scratch/ThemeSamples" "$output" "$version" "$build" "$commit" "$status" "$scratch" "$finish" "$appearance"

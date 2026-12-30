@@ -8,6 +8,7 @@ struct ManagedLocalSetupView: View {
     @State private var chosenModelID: String?
     @State private var lastRequestedID: String?
     @State private var actionError: String?
+    @Environment(\.foilPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var coordinator: ManagedLocalModelCoordinator? { appState.managedLocalModels }
@@ -39,7 +40,7 @@ struct ManagedLocalSetupView: View {
                 .font(.headline)
             Text("Foil downloads a verified model only after you choose Install. No account or API key is needed.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             Picker("Languages", selection: $appState.managedDictationLanguage) {
@@ -67,7 +68,7 @@ struct ManagedLocalSetupView: View {
             } else {
                 Text("Choose your language needs before Foil recommends a model.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .accessibilityIdentifier("managedLocal.languagePrompt")
             }
 
@@ -77,7 +78,7 @@ struct ManagedLocalSetupView: View {
 
             if let actionError {
                 Label(actionError, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(FoilTheme.statusWarning)
+                    .foregroundStyle(palette.warning)
                     .font(.caption)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("managedLocal.actionError")
@@ -85,10 +86,11 @@ struct ManagedLocalSetupView: View {
 
             Text("Service: \(ManagedLocalPresentation.serviceAddress) · no API key")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .textSelection(.enabled)
                 .accessibilityIdentifier("managedLocal.serviceAddress")
         }
+        .foregroundStyle(palette.text)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("managedLocal.setup")
     }
@@ -111,30 +113,29 @@ struct ManagedLocalSetupView: View {
                 .accessibilityIdentifier("managedLocal.recommendation")
             Text("Download and installed size: \(ManagedLocalPresentation.downloadSize(for: model)). During installation Foil also needs \(ManagedLocalPresentation.temporarySpace(for: model)) temporary space (\(ManagedLocalPresentation.requiredSpace(for: model)) total free space).")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("managedLocal.modelSizes")
             Text(ManagedLocalPresentation.guidance(for: model.id))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("managedLocal.modelGuidance")
             Button(installed ? "Use \(ManagedLocalPresentation.name(for: model.id))" : "Install and use \(ManagedLocalPresentation.name(for: model.id))") {
                 install(model.id)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(FoilTheme.deepTeal)
+            .buttonStyle(FoilPrimaryButtonStyle())
             .disabled(isBusy || coordinator?.activeID == model.id)
             .accessibilityIdentifier("managedLocal.installRecommended")
             if context == .settings {
                 Text("Foil starts and checks the selected model’s server before switching. Your current model stays available if installation or startup fails.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(10)
-        .background(FoilTheme.sidebarBackground, in: RoundedRectangle(cornerRadius: 8))
+        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
     }
 
     @ViewBuilder
@@ -142,15 +143,16 @@ struct ManagedLocalSetupView: View {
         VStack(alignment: .leading, spacing: 6) {
             Label(status.title, systemImage: status.isReady ? "checkmark.circle.fill" : "arrow.down.circle")
                 .font(.callout.weight(.semibold))
-                .foregroundStyle(status.isReady ? FoilTheme.statusSuccess : .primary)
+                .foregroundStyle(status.isReady ? palette.success : palette.text)
                 .accessibilityIdentifier("managedLocal.statusTitle")
             Text(status.detail)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("managedLocal.statusDetail")
             if let progress = status.progress {
                 ProgressView(value: progress)
+                    .tint(palette.text)
                     .accessibilityLabel("Model download progress")
                     .accessibilityValue(status.detail)
                     .accessibilityIdentifier("managedLocal.downloadProgress")
@@ -201,7 +203,7 @@ struct ManagedLocalSetupView: View {
                             Text(ManagedLocalPresentation.name(for: model.id))
                             Text(identityDetail(model.id, coordinator: coordinator))
                                 .font(.caption2)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(palette.secondary)
                         }
                         Spacer()
                         if coordinator.activeID != model.id {
@@ -226,11 +228,11 @@ struct ManagedLocalSetupView: View {
         case .idle: EmptyView()
         case .running: ProgressView("Testing owned session…").controlSize(.small)
         case .succeeded(let message):
-            Label(message, systemImage: "checkmark.circle.fill").foregroundStyle(FoilTheme.statusSuccess)
+            Label(message, systemImage: "checkmark.circle.fill").foregroundStyle(palette.success)
         case .warning(let message):
-            Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(FoilTheme.statusWarning)
+            Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(palette.warning)
         case .failed(let message):
-            Label(message, systemImage: "xmark.circle.fill").foregroundStyle(FoilTheme.statusWarning)
+            Label(message, systemImage: "xmark.circle.fill").foregroundStyle(palette.warning)
         }
     }
 

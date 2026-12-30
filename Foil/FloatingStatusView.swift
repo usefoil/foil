@@ -38,7 +38,7 @@ struct LiveAudioSignifierView: View {
                 .clipShape(Capsule())
         }
         .overlay {
-            Capsule()
+            Capsule(style: .circular)
                 .strokeBorder(palette.outline, lineWidth: 1)
                 .allowsHitTesting(false)
         }

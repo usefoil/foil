@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct FoilHomeView: View {
+    @Environment(\.foilPalette) private var palette
     @Bindable var appState: AppState
     @Bindable var queuedPasteQueue: QueuedPasteQueue
     var history: TranscriptionHistory
@@ -35,23 +36,30 @@ struct FoilHomeView: View {
             }
             .padding(28)
         }
-        .background(FoilTheme.windowBackground)
+        .foregroundStyle(palette.text)
+        .background(palette.paper)
         .accessibilityIdentifier("appShell.home")
     }
 
     private var header: some View {
         HStack(alignment: .center, spacing: 14) {
-            FoilCylinderMark(size: 42)
+            Image(nsImage: FoilMenuMark.image)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 42, height: 33)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Home")
-                    .font(.system(size: 28, weight: .semibold))
-                    .foregroundStyle(FoilTheme.deepTeal)
+                    .font(.largeTitle.bold())
+                    .accessibilityAddTraits(.isHeader)
                 Text(appState.dictationInstruction)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.headerSecondary)
             }
             Spacer()
         }
+        .foilSectionHeader(palette)
     }
 
     private var statusPanel: some View {
@@ -59,18 +67,17 @@ struct FoilHomeView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Label(session.title, systemImage: session.systemImage)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(FoilTheme.deepTeal)
+                    .foregroundStyle(palette.text)
                     .accessibilityIdentifier("appShell.home.statusTitle")
                 Text(session.detail)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     Button(primaryControlTitle) {
                         runPrimaryControl()
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(FoilTheme.deepTeal)
+                    .buttonStyle(FoilPrimaryButtonStyle(prominent: true))
                     .disabled(!primaryControlEnabled)
                     .accessibilityIdentifier("appShell.home.primaryControl")
 
@@ -113,7 +120,7 @@ struct FoilHomeView: View {
                         Text(localStatus.title).font(.caption.weight(.semibold))
                         Text(localStatus.detail)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine)
@@ -140,7 +147,7 @@ struct FoilHomeView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Setup health")
                     .font(.headline)
-                    .foregroundStyle(FoilTheme.deepTeal)
+                    .foregroundStyle(palette.text)
                 healthRow(title: "Accessibility", state: appState.accessibilityState)
                 healthRow(title: "Microphone", state: appState.microphoneState)
                 if appState.selectedTranscriptionProvider.requiresAPIKey {
@@ -173,19 +180,19 @@ struct FoilHomeView: View {
                 HStack {
                     Text("Recent transcripts")
                         .font(.headline)
-                        .foregroundStyle(FoilTheme.deepTeal)
+                        .foregroundStyle(palette.text)
                     Spacer()
                     Button("Open History") { FoilAppSection.request(.history) }
                     if queuedPasteQueue.pendingCount > 0 || queuedPasteQueue.blockedCount > 0 {
                         Text("\(queuedPasteQueue.pendingCount) queued")
                             .font(.caption.weight(.medium))
-                            .foregroundStyle(FoilTheme.midTeal)
+                            .foregroundStyle(palette.text)
                     }
                 }
 
                 if recentSuccesses.isEmpty {
                     Text(history.isPersistenceEnabled ? "Your first transcript will appear here. Try your shortcut in a text field." : "New history is off. Copy last result stays available until Foil quits or you clear history.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 18)
                 } else {
@@ -193,18 +200,18 @@ struct FoilHomeView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(record.text ?? "")
                                 .lineLimit(2)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(palette.text)
                             HStack {
                                 Text(record.relativeTimestamp)
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(palette.secondary)
                                 Spacer()
                                 Button("Copy") { copy(record.text ?? "") }
                                     .accessibilityLabel("Copy transcript from \(record.relativeTimestamp)")
                             }
                         }
                         .padding(.vertical, 7)
-                        Divider()
+                        palette.divider.frame(height: 1).accessibilityHidden(true)
                     }
                 }
             }
@@ -218,11 +225,12 @@ struct FoilHomeView: View {
         content()
             .padding(16)
             .frame(maxWidth: .infinity, minHeight: 162, alignment: .topLeading)
-            .background(FoilTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(FoilTheme.separator)
-            )
+            .background(palette.paper, in: .rect(cornerRadius: 13))
+            .overlay {
+                RoundedRectangle(cornerRadius: 13)
+                    .strokeBorder(palette.outline)
+                    .allowsHitTesting(false)
+            }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(accessibilityIdentifier)
     }
@@ -266,9 +274,9 @@ struct FoilHomeView: View {
 
     private func healthColor(for state: AppState.PermissionState) -> Color {
         switch state {
-        case .ready: FoilTheme.statusSuccess
-        case .needsAction: FoilTheme.statusWarning
-        case .unknown: .secondary
+        case .ready: palette.success
+        case .needsAction: palette.warning
+        case .unknown: palette.secondary
         }
     }
 
@@ -296,6 +304,7 @@ struct FoilHomeView: View {
 }
 
 struct CleanupGroupStatusView: View {
+    @Environment(\.foilPalette) private var palette
     var group: CleanupGroup
     var effectiveMode: TranscriptProcessingMode
     var title: String
@@ -306,12 +315,13 @@ struct CleanupGroupStatusView: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
 
             HStack(spacing: 6) {
                 Image(systemName: group.processingMode == .raw ? "text.quote" : "wand.and.stars")
-                    .foregroundStyle(FoilTheme.midTeal)
+                    .foregroundStyle(palette.text)
                 Text(group.name)
+                    .foregroundStyle(palette.text)
                     .font(.callout.weight(.medium))
                     .lineLimit(1)
             }
@@ -319,7 +329,7 @@ struct CleanupGroupStatusView: View {
 
             Text(descriptionText)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.secondary)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier(descriptionAccessibilityIdentifier)

@@ -85,12 +85,13 @@ enum AppBrand {
 }
 
 struct AppVersionFooter: View {
+    @Environment(\.foilPalette) private var palette
     let accessibilityIdentifier: String
 
     var body: some View {
         Text(AppBrand.versionDisplay)
             .font(.caption2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(palette.secondary)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .center)
             .accessibilityIdentifier(accessibilityIdentifier)

@@ -483,6 +483,53 @@ final class FoilUITests: XCTestCase {
         XCTAssertFalse(elementExists(id: "settings.tab.general", timeout: 1), app.debugDescription)
     }
 
+    func testGeneralThemePickerDismissesReturnsFocusAndPersists() {
+        func openThemeRow() -> XCUIElement {
+            let settings = button(id: "menu.settingsButton", fallbackLabel: "Settings")
+            XCTAssertTrue(settings.waitForExistence(timeout: 4), app.debugDescription)
+            settings.click()
+            let row = app.buttons["settings.general.theme"]
+            XCTAssertTrue(row.waitForExistence(timeout: 4), app.debugDescription)
+            return row
+        }
+
+        func assertChoices(selected: String) {
+            let choices = [
+                ("ink", "Ink"), ("brushed", "Brushed Aluminum"),
+                ("folded", "Folded Foil"), ("chrome", "Black Chrome")
+            ]
+            for (id, name) in choices {
+                let choice = app.buttons["settings.theme.\(id)"]
+                XCTAssertTrue(choice.waitForExistence(timeout: 3), app.debugDescription)
+                XCTAssertEqual(choice.label, name, choice.debugDescription)
+                XCTAssertEqual(choice.value as? String == "Selected", id == selected, choice.debugDescription)
+            }
+        }
+
+        let row = openThemeRow()
+        XCTAssertEqual(row.value as? String, "Ink", row.debugDescription)
+        // Hit the space between the label and the finish preview.
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).click()
+        assertChoices(selected: "ink")
+        let brushed = app.buttons["settings.theme.brushed"]
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(brushed.waitForNonExistence(timeout: 3), app.debugDescription)
+        XCTAssertEqual(row.value as? String, "Ink", row.debugDescription)
+
+        // Space must reopen the picker without another click to restore focus.
+        app.typeKey(.space, modifierFlags: [])
+        XCTAssertTrue(brushed.waitForExistence(timeout: 3), app.debugDescription)
+        brushed.click()
+        XCTAssertTrue(brushed.waitForNonExistence(timeout: 3), app.debugDescription)
+        XCTAssertEqual(row.value as? String, "Brushed Aluminum", row.debugDescription)
+
+        relaunchWithArguments(["--ui-testing", "--seed-history"])
+        let restored = openThemeRow()
+        XCTAssertEqual(restored.value as? String, "Brushed Aluminum", restored.debugDescription)
+        restored.click()
+        assertChoices(selected: "brushed")
+    }
+
     func testAgentAccessDefaultsOffCopiesCommandAndPersistsUntilDisabled() throws {
         relaunchWithArguments(["--ui-testing", "--reset-defaults", "--seed-history", "--agent-access-startup-delay"])
         openAppShellSettings(navID: "appShell.nav.settings.agentAccess")

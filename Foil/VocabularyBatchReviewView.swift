@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct VocabularyBatchReviewCard: View {
+    @Environment(\.foilPalette) private var palette
     @Bindable var appState: AppState
     let record: VocabularyBatchRecord
     @State private var scopeID: String
@@ -53,28 +54,28 @@ struct VocabularyBatchReviewCard: View {
                         }
                         if !hasEdits, let row = preview?.items.first(where: { $0.id == item.id }) {
                             Text(row.message).font(.caption)
-                                .foregroundStyle(row.disposition == .conflict || row.disposition == .invalid ? Color.orange : Color.secondary)
+                                .foregroundStyle(row.disposition == .conflict || row.disposition == .invalid ? palette.warning : palette.secondary)
                             ForEach(Array(row.examples.enumerated()), id: \.offset) { _, example in
                                 Text("\(example.input) → \(example.output)").font(.caption.monospaced())
                             }
                         }
                     }
                     .padding(10)
-                    .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+                    .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
                 }
                 if let preview, !hasEdits {
-                    ForEach(preview.issues, id: \.self) { Text($0).foregroundStyle(.orange).font(.caption) }
+                    ForEach(preview.issues, id: \.self) { Text($0).foregroundStyle(palette.warning).font(.caption) }
                 }
                 Text("Foil revalidates selected items against the current Vocabulary before saving the whole batch.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.secondary)
                 Text("Preferred spellings guide cleanup. Corrections replace matching text. This request does not turn cleanup or local corrections on.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(palette.secondary)
                 if let error = appState.agentAccessBatchErrorMessage {
-                    Text(error).foregroundStyle(.red).accessibilityIdentifier("agentBatches.error")
+                    Text(error).foregroundStyle(palette.warning).accessibilityIdentifier("agentBatches.error")
                 }
                 HStack {
                     Button("Apply selected") { appState.agentAccessBatchApplyDidRequest?(record.id, request) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(FoilPrimaryButtonStyle())
                         .disabled(items.isEmpty || (!hasEdits && preview?.valid != true))
                         .accessibilityIdentifier("agentBatches.apply.\(record.id)")
                     Button("Save review edits") { appState.agentAccessBatchRevisionDidRequest?(record.id, request) }

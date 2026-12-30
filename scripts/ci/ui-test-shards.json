@@ -46,6 +46,7 @@
       "testAppShellOpensHistoryWithSeededRecords",
       "testAppShellHistorySaveAndRecleanVocabularySelection",
       "testAppShellShowsGeneralPreferences",
+      "testGeneralThemePickerDismissesReturnsFocusAndPersists",
       "testMenuSettingsButtonRoutesToAppShellGeneralPreferences",
       "testSetupCheckCanBeRunInline",
       "testRetryMicrophoneShowsEmptyCaptureResult",

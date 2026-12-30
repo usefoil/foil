@@ -36,7 +36,12 @@ struct FoilThemePicker: View {
                 hasFocus ? palette.text : palette.outline, lineWidth: hasFocus ? 2 : 1
             ).allowsHitTesting(false)
         }
+        .focusable()
         .focused($hasFocus)
+        .onKeyPress(.space) {
+            isPresented = true
+            return .handled
+        }
         .accessibilityIdentifier("settings.general.theme")
         .accessibilityLabel("Theme")
         .accessibilityValue(preference.finish.name)
@@ -46,7 +51,12 @@ struct FoilThemePicker: View {
                 .foilAppearance(preference)
         }
         .onChange(of: isPresented) { _, presented in
-            if !presented { hasFocus = true }
+            if !presented {
+                Task { @MainActor in
+                    await Task.yield()
+                    if !isPresented { hasFocus = true }
+                }
+            }
         }
     }
 }
@@ -85,6 +95,7 @@ struct FoilThemeChoices: View {
                                 in: .rect(cornerRadius: 9))
                 }
                 .buttonStyle(.plain)
+                .focusable()
                 .focused($focused, equals: finish)
                 .onHover { inside in
                     if inside { hovered = finish } else if hovered == finish { hovered = nil }
@@ -98,6 +109,7 @@ struct FoilThemeChoices: View {
                 }
                 .accessibilityLabel(finish.name)
                 .accessibilityIdentifier("settings.theme.\(finish.rawValue)")
+                .accessibilityValue(selected ? "Selected" : "")
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
@@ -157,7 +169,13 @@ private struct FoilControlPreview: View {
                 .font(.caption2)
                 .frame(width: 18, height: 18)
                 .foregroundStyle(palette.actionText)
-                .background(palette.actionFill, in: Circle())
+                .background {
+                    if palette.finish == .chrome && !palette.flat {
+                        AngularGradient(colors: palette.actionColors, center: .center).clipShape(.circle)
+                    } else {
+                        FoilActionSurface(palette: palette).clipShape(.circle)
+                    }
+                }
         }
         .frame(width: 55, height: 30)
         .background { FoilSurface(palette: palette) }

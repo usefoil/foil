@@ -30,7 +30,8 @@ struct MenuBarView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.foilPalette) private var palette
 
-    @State private var showsDetails = false
+    // The offscreen sample host can start expanded without sending an input event.
+    @State var showsDetails = false
     @State private var showsRecent = false
 
     private var recentSuccesses: [TranscriptionRecord] {
@@ -211,7 +212,7 @@ struct MenuBarView: View {
                                 .fontWeight(.medium)
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 4)
-                                .overlay { Capsule().strokeBorder(palette.headerSecondary) }
+                                .overlay { Capsule(style: .circular).strokeBorder(palette.headerSecondary) }
                         } else {
                             Image(systemName: "ellipsis")
                         }
@@ -230,7 +231,7 @@ struct MenuBarView: View {
                     .accessibilityIdentifier("menu.recording.blockedReason")
                 if let title = blocker.actionTitle, let action = blocker.action {
                     Button(title, action: action)
-                        .buttonStyle(MenuActionStyle())
+                        .buttonStyle(FoilPrimaryButtonStyle(prominent: true))
                         .accessibilityIdentifier("menu.recording.blockedAction")
                 }
             } else {
@@ -301,7 +302,7 @@ struct MenuBarView: View {
             if appState.canStartRecordingControl && !showsSessionStrip {
                 Text(session.detail)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
             }
             CleanupGroupStatusView(
                 group: appState.defaultCleanupGroup,
@@ -334,7 +335,7 @@ struct MenuBarView: View {
                 Spacer()
                 Label("Needs attention", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
-                    .foregroundStyle(FoilTheme.statusWarning)
+                    .foregroundStyle(palette.warning)
                     .accessibilityIdentifier("menu.setup.summary")
             }
 
@@ -355,7 +356,7 @@ struct MenuBarView: View {
             setupCheckRow
         }
         .padding(10)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("menu.setup.panel")
     }
@@ -369,7 +370,7 @@ struct MenuBarView: View {
                 Spacer()
                 Text(setupCheckDetail)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .lineLimit(2)
                     .accessibilityIdentifier("menu.setup.test.state")
                 Button(setupCheckButtonTitle) {
@@ -386,7 +387,7 @@ struct MenuBarView: View {
             if let recoveryDetail = setupCheckRecoveryDetail {
                 Text(recoveryDetail)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("menu.setup.test.recovery")
@@ -426,7 +427,7 @@ struct MenuBarView: View {
             if permissionNeedsRecovery(state) {
                 Text(recoveryDetail)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("menu.setup.\(title).recovery")
@@ -448,7 +449,7 @@ struct MenuBarView: View {
                     Button(action.title) {
                         performSessionAction(action)
                     }
-                    .buttonStyle(MenuActionStyle())
+                    .buttonStyle(FoilPrimaryButtonStyle(prominent: true))
                     .accessibilityIdentifier("menu.status.action")
                 }
             }
@@ -513,14 +514,14 @@ struct MenuBarView: View {
             }
             if let clipboard = clipboardFeedback {
                 Label(clipboard, systemImage: "clipboard")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .accessibilityIdentifier("menu.feedback.clipboard")
             }
         }
         .font(.caption)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func recordingInputRecovery(_ failure: AppState.RecordingInputFailure) -> some View {
@@ -530,7 +531,7 @@ struct MenuBarView: View {
                     .accessibilityIdentifier("menu.useMacMicrophone")
                 if let output = AudioRecorder.defaultOutputDevice(), output.transport.isBluetooth {
                     Text("Playback is set to \(output.name).")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                 }
             }
             if let onRetryRecordingInput {
@@ -556,7 +557,7 @@ struct MenuBarView: View {
                 Spacer()
                 Text(queueCountSummary)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .accessibilityIdentifier("menu.queuedPaste.count")
             }
 
@@ -586,13 +587,13 @@ struct MenuBarView: View {
             } else {
                 Text(appState.queuedPasteEnabled ? "Queued transcripts will appear here." : "Queued paste is off.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("menu.queuedPaste.empty")
             }
         }
         .padding(10)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+        .background(palette.subtle, in: RoundedRectangle(cornerRadius: 8))
         .accessibilityIdentifier("menu.queuedPaste.section")
     }
 
@@ -627,7 +628,7 @@ struct MenuBarView: View {
             if let failureReason = item.failureReason {
                 Text(failureReason)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondary)
                     .lineLimit(2)
             }
 
@@ -658,7 +659,7 @@ struct MenuBarView: View {
             .labelStyle(.titleAndIcon)
         }
         .padding(8)
-        .background(.background.opacity(0.55), in: RoundedRectangle(cornerRadius: 6))
+        .background(palette.paper, in: RoundedRectangle(cornerRadius: 6))
         .accessibilityIdentifier("menu.queuedPaste.item")
     }
 
@@ -697,12 +698,14 @@ struct MenuBarView: View {
                     Button { copy(latest) } label: {
                         Label("Copy", systemImage: "doc.on.doc")
                             .fontWeight(.semibold)
-                            .foregroundStyle(palette.finish == .brushed ? palette.headerText : palette.text)
+                            .foregroundStyle(copyLabelColor)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
                             .background {
                                 if palette.finish == .brushed {
                                     FoilSurface(palette: palette).clipShape(.rect(cornerRadius: 9))
+                                } else if palette.finish == .folded {
+                                    FoilActionSurface(palette: palette).clipShape(.rect(cornerRadius: 9))
                                 }
                             }
                             .overlay {
@@ -770,7 +773,7 @@ struct MenuBarView: View {
 
     private var startButton: some View {
         Button("Record", systemImage: "mic") { onStartRecording?() }
-            .buttonStyle(MenuActionStyle())
+            .buttonStyle(FoilPrimaryButtonStyle(prominent: true))
             .keyboardShortcut("r", modifiers: [.command])
             .accessibilityLabel("Start recording")
             .accessibilityHint("Begins recording audio for transcription.")
@@ -797,7 +800,7 @@ struct MenuBarView: View {
 
             if appState.canStopRecordingControl {
                 Button("Stop", systemImage: "stop.fill") { onStopRecording?() }
-                    .buttonStyle(MenuActionStyle())
+                    .buttonStyle(FoilPrimaryButtonStyle(prominent: true))
                     .keyboardShortcut(.return, modifiers: [])
                     .accessibilityLabel("Stop recording")
                     .accessibilityHint("Stops recording and starts transcription.")
@@ -807,6 +810,14 @@ struct MenuBarView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("menu.recording.controls")
+    }
+
+    private var copyLabelColor: Color {
+        switch palette.finish {
+        case .brushed: palette.headerText
+        case .folded: palette.actionText
+        case .ink, .chrome: palette.text
+        }
     }
 
     private var recordingBlocker: (detail: String, actionTitle: String?, action: (() -> Void)?)? {
@@ -827,11 +838,11 @@ struct MenuBarView: View {
     private func statusColor(for status: QueuedPasteStatus) -> Color {
         switch status {
         case .pending:
-            .blue
+            palette.text
         case .pasted:
-            .green
+            palette.success
         case .failed, .needsManualPaste:
-            .orange
+            palette.warning
         }
     }
 
@@ -885,11 +896,11 @@ struct MenuBarView: View {
     private func permissionColor(for state: AppState.PermissionState) -> Color {
         switch state {
         case .ready:
-            FoilTheme.statusSuccess
+            palette.success
         case .needsAction:
-            FoilTheme.statusWarning
+            palette.warning
         case .unknown:
-            .secondary
+            palette.secondary
         }
     }
 
@@ -992,11 +1003,11 @@ struct MenuBarView: View {
     private var setupCheckColor: Color {
         switch currentSetupCheck {
         case .passed:
-            FoilTheme.statusSuccess
+            palette.success
         case .failed:
-            FoilTheme.statusWarning
+            palette.warning
         case .idle, .running:
-            .secondary
+            palette.secondary
         }
     }
 
@@ -1097,21 +1108,5 @@ struct MenuBarView: View {
                 window.makeKeyAndOrderFront(nil)
             }
         }
-    }
-}
-
-private struct MenuActionStyle: ButtonStyle {
-    @Environment(\.foilPalette) private var palette
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.bold())
-            .foregroundStyle(isEnabled ? palette.actionText : palette.secondary)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .frame(minWidth: 100, minHeight: 37)
-            .background(isEnabled ? palette.actionFill : palette.subtle, in: Capsule())
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
     }
 }
