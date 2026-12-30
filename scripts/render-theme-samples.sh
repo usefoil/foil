@@ -26,8 +26,9 @@ scratch="$(mktemp -d "$build_root/foil-samples.XXXXXXXX")"
 trap 'rm -rf "$scratch"' EXIT
 export TMPDIR="$scratch"
 commit="$(git rev-parse HEAD)"
+tree_status="$(git status --porcelain)"
 status=clean
-if [[ -n "$(git status --porcelain)" ]]; then status=dirty; fi
+if [[ -n "$tree_status" ]]; then status=dirty; fi
 
 xcodebuild -quiet -project Foil.xcodeproj -scheme Foil -configuration Debug \
   -destination 'generic/platform=macOS' -jobs 3 -derivedDataPath "$build_root/DerivedData" \

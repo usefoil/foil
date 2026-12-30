@@ -6,6 +6,7 @@ struct FoilHomeView: View {
     @Bindable var appState: AppState
     @Bindable var queuedPasteQueue: QueuedPasteQueue
     var history: TranscriptionHistory
+    var timestampLabel: (TranscriptionRecord) -> String = { $0.relativeTimestamp }
     var onStartRecording: (() -> Void)?
     var onStopRecording: (() -> Void)?
     var onCancelRecording: (() -> Void)?
@@ -202,12 +203,12 @@ struct FoilHomeView: View {
                                 .lineLimit(2)
                                 .foregroundStyle(palette.text)
                             HStack {
-                                Text(record.relativeTimestamp)
+                                Text(timestampLabel(record))
                                     .font(.caption)
                                     .foregroundStyle(palette.secondary)
                                 Spacer()
                                 Button("Copy") { copy(record.text ?? "") }
-                                    .accessibilityLabel("Copy transcript from \(record.relativeTimestamp)")
+                                    .accessibilityLabel("Copy transcript from \(timestampLabel(record))")
                             }
                         }
                         .padding(.vertical, 7)

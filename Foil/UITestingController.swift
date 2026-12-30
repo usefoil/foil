@@ -1684,6 +1684,7 @@ final class UITestingController {
             canTransformHistoryTranscripts: historyTransformUITestAction != nil,
             showsHeader: true
         )
+        .foilAppearance(appState.theme)
         .accessibilityIdentifier("history.testHost")
         .frame(width: 620, height: 560)
 

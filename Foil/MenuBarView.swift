@@ -5,6 +5,7 @@ struct MenuBarView: View {
     @Bindable var appState: AppState
     @Bindable var queuedPasteQueue: QueuedPasteQueue
     var history: TranscriptionHistory
+    var timestampLabel: (TranscriptionRecord) -> String = { $0.relativeTimestamp }
     var onRetry: (() -> Void)?
     var onRetryRecord: ((TranscriptionRecord) -> Void)?
     var onPasteLast: (() -> Void)?
@@ -675,7 +676,7 @@ struct MenuBarView: View {
                     .fontWeight(.semibold)
                 Spacer()
                 if let preview {
-                    Text(preview.relativeTimestamp)
+                    Text(timestampLabel(preview))
                 }
             }
             .font(.caption)
@@ -762,7 +763,7 @@ struct MenuBarView: View {
                                     .buttonStyle(.borderless)
                                     .accessibilityIdentifier("menu.recentResult.copyButton")
                                 Spacer()
-                                Text(record.relativeTimestamp).foregroundStyle(palette.secondary)
+                                Text(timestampLabel(record)).foregroundStyle(palette.secondary)
                             }
                         }
                     }

@@ -76,6 +76,8 @@ private struct ThemeSamples {
                                            isPersistenceEnabled: true)
         history.addSuccess(text: "Previous example.")
         history.addSuccess(text: "My thumbs just filed for early retirement.")
+        // Hold visible fixture ages constant even if the machine sleeps between passes.
+        let timestampLabel: (TranscriptionRecord) -> String = { _ in "just now" }
         let queue = QueuedPasteQueue { _, _ in .currentAppCommandPosted }
         var artifacts: [[String: Any]] = []
         for scheme in schemes {
@@ -102,11 +104,13 @@ private struct ThemeSamples {
             .frame(width: 940, height: 640)
             .overlay(alignment: .topTrailing) { OffscreenChoices(state: overlay, choices: choices) }
             let menu = MenuBarView(appState: state, queuedPasteQueue: queue, history: history,
-                                   onStartRecording: {}, onRefreshSetupHealth: {})
+                                   timestampLabel: timestampLabel, onStartRecording: {}, onRefreshSetupHealth: {})
             let expanded = MenuBarView(appState: state, queuedPasteQueue: queue, history: history,
-                                       onStartRecording: {}, onRefreshSetupHealth: {}, showsDetails: true)
+                                       timestampLabel: timestampLabel, onStartRecording: {},
+                                       onRefreshSetupHealth: {}, showsDetails: true)
             let home = FoilShellLayout(selection: .constant(.home), appState: state) {
-                FoilHomeView(appState: state, queuedPasteQueue: queue, history: history, onStartRecording: {})
+                FoilHomeView(appState: state, queuedPasteQueue: queue, history: history,
+                             timestampLabel: timestampLabel, onStartRecording: {})
             }
             .frame(width: 940, height: 640)
             let indicator = LiveAudioSignifierView(appState: state)
