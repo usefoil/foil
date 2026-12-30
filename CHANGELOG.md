@@ -1,3 +1,9 @@
+## [1.19.0](https://github.com/usefoil/foil/compare/v1.18.2...v1.19.0) (2026-12-30)
+
+- Choose a look for Foil in Settings → General → Theme. Start with Ink, try Brushed Aluminum, Folded Foil or Black Chrome, or choose System to match your Mac.
+- Your theme follows light and dark mode across the menu bar, Settings, History and the recording indicator.
+
+
 ## [1.18.2](https://github.com/usefoil/foil/compare/v1.18.1...v1.18.2) (2026-12-27)
 
 - Quit is now always visible next to History and Settings at the bottom of the Foil menu.
