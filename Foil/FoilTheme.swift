@@ -63,6 +63,7 @@ enum FoilMenuMark {
 struct StudioShortcut: View {
     var appState: AppState
     var compact = false
+    @Environment(\.foilPalette) private var palette
 
     var body: some View {
         if appState.hasUnsetRecordingShortcut {
@@ -80,20 +81,20 @@ struct StudioShortcut: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .fontWeight(.semibold)
-                .foregroundStyle(compact ? Color.white : FoilTheme.studio)
+                .foregroundStyle(compact ? palette.headerText : FoilTheme.studio)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
-                .background(compact ? Color.white.opacity(0.14) : FoilTheme.warmYellow, in: .rect(cornerRadius: 6))
+                .background(compact ? Color.clear : FoilTheme.warmYellow, in: .rect(cornerRadius: 6))
                 .overlay {
                     if compact {
-                        RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.35))
+                        RoundedRectangle(cornerRadius: 6).strokeBorder(palette.headerSecondary)
                     }
                 }
             Text("to talk")
                 .fixedSize()
         }
         .font(compact ? .body.weight(.medium) : .title3.weight(.semibold))
-        .foregroundStyle(.white)
+        .foregroundStyle(compact ? palette.headerText : Color.white)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(hold ? "Hold" : "Press") \(appState.hotkeyDisplayName) to talk")
     }

@@ -65,17 +65,9 @@ struct FoilAppShellView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            FoilSidebarView(selection: $selection, appState: appState)
-
-            Divider()
-                .background(FoilTheme.separator)
-
+        FoilShellLayout(selection: $selection, appState: appState) {
             content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minWidth: 860, minHeight: 560)
-        .background(FoilTheme.windowBackground)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("appShell.root")
         .onAppear(perform: applyPendingSelectionRequest)
@@ -133,7 +125,6 @@ struct FoilAppShellView: View {
             )
             .padding(28)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(FoilTheme.windowBackground)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("appShell.history")
         case .agentAccess, .general, .recording, .transcription, .iphone, .cleanup, .paste, .storage, .whatsNew, .experimental:
@@ -154,7 +145,6 @@ struct FoilAppShellView: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(FoilTheme.windowBackground)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("appShell.preferences")
         }
@@ -192,5 +182,28 @@ struct FoilAppShellView: View {
             return
         }
         selection = requestedSelection
+    }
+}
+
+/// The shell owns navigation requests. This layout can also render an isolated selection.
+struct FoilShellLayout<Content: View>: View {
+    @Environment(\.foilPalette) private var palette
+    @Binding var selection: FoilAppSection
+    let appState: AppState
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: 0) {
+            FoilSidebarView(selection: $selection, appState: appState)
+
+            palette.divider
+                .frame(width: 1)
+                .accessibilityHidden(true)
+
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(minWidth: 860, minHeight: 560)
+        .background(palette.paper)
     }
 }

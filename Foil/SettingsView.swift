@@ -213,7 +213,7 @@ struct SettingsView: View {
         VStack(spacing: 14) {
             if showsTabStrip {
                 settingsTabStrip
-            } else {
+            } else if selectedTab != .general {
                 Text(selectedTab.title)
                     .font(.largeTitle.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
@@ -596,57 +596,34 @@ struct SettingsView: View {
     }
 
     private var generalSettings: some View {
-        Form {
-            Section("About") {
-                HStack {
-                    Text("Version")
-                    Spacer()
-                    Text(AppBrand.succinctVersionDisplay)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
-                .accessibilityIdentifier("settings.general.versionRow")
-            }
-
-            Toggle("Launch at Login", isOn: Binding(
+        GeneralSettingsPane(
+            appState: appState,
+            launchAtLogin: Binding(
                 get: { launchAtLoginManager.isEnabled },
                 set: { launchAtLoginManager.setEnabled($0) }
-            ))
-            .accessibilityIdentifier("settings.launchAtLoginToggle")
-            Toggle("Show Notifications", isOn: $notificationsEnabled)
-                .accessibilityIdentifier("settings.notificationsToggle")
-                .onChange(of: notificationsEnabled) { _, enabled in
-                    UserDefaults.standard.set(enabled, forKey: "notificationsEnabled")
-                    if enabled {
-                        Task {
-                            let granted = await NotificationManager.shared.requestAuthorization()
-                            if !granted {
-                                notificationsEnabled = false
-                                UserDefaults.standard.set(false, forKey: "notificationsEnabled")
-                            }
-                        }
+            ),
+            notifications: $notificationsEnabled,
+            automaticUpdates: Binding(
+                get: { sparkleUpdater.automaticallyChecksForUpdates },
+                set: { sparkleUpdater.automaticallyChecksForUpdates = $0 }
+            ),
+            canCheckForUpdates: sparkleUpdater.canCheckForUpdates,
+            checkForUpdates: sparkleUpdater.checkForUpdates,
+            version: AppBrand.succinctVersionDisplay,
+            showsTitle: !showsTabStrip
+        )
+        .onChange(of: notificationsEnabled) { _, enabled in
+            UserDefaults.standard.set(enabled, forKey: "notificationsEnabled")
+            if enabled {
+                Task {
+                    let granted = await NotificationManager.shared.requestAuthorization()
+                    if !granted {
+                        notificationsEnabled = false
+                        UserDefaults.standard.set(false, forKey: "notificationsEnabled")
                     }
                 }
-            Toggle("Sound effects", isOn: $appState.soundEffectsEnabled)
-                .accessibilityIdentifier("settings.soundEffectsToggle")
-            Toggle("Show detailed recording status", isOn: $appState.showFloatingStatus)
-                .accessibilityIdentifier("settings.floatingStatusToggle")
-            Toggle("Show indicator while idle", isOn: $appState.showIdleIndicator)
-                .accessibilityIdentifier("settings.idleIndicatorToggle")
-            Text("A recording indicator appears while you speak and while your transcript is processed. Errors and manual-paste instructions remain visible until dismissed.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Section("Updates") {
-                Toggle("Automatically check for updates", isOn: Binding(
-                    get: { sparkleUpdater.automaticallyChecksForUpdates },
-                    set: { sparkleUpdater.automaticallyChecksForUpdates = $0 }
-                ))
-
-                checkForUpdatesButton(accessibilityIdentifier: "settings.general.checkForUpdatesButton")
             }
         }
-        .formStyle(.grouped)
     }
 
     private var recordingBanner: some View {

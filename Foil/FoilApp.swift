@@ -63,6 +63,7 @@ struct FoilApp: App {
                 onRetryRecordingInput: { [weak appDelegate] in appDelegate?.retryRecordingInput() },
                 onCopySetupReport: { [weak appDelegate] in appDelegate?.copySetupReportToClipboard() }
             )
+            .foilAppearance(appDelegate.appState.theme)
             .background(StudioWindowAnchor(view: appDelegate.studioAnchor))
         } label: {
             HStack(spacing: 3) {
@@ -119,6 +120,7 @@ struct FoilApp: App {
                 onCancelTranscription: { [weak appDelegate] in appDelegate?.cancelTranscriptionFromControl() },
                 onPasteLast: { [weak appDelegate] in appDelegate?.pasteLastSuccess() }
             )
+            .foilAppearance(appDelegate.appState.theme)
         }
         .defaultSize(width: 940, height: 640)
         .defaultPosition(.center)
@@ -135,6 +137,7 @@ struct FoilApp: App {
                         try await appDelegate.validateSelectedProviderApiKey(key)
                     }
                 )
+                .foilAppearance(appDelegate.appState.theme)
             } else {
                 FoilSetupSurface(width: 430, minHeight: 260) {
                     VStack(alignment: .leading, spacing: 18) {
@@ -159,6 +162,7 @@ struct FoilApp: App {
                         }
                     }
                 }
+                .foilAppearance(appDelegate.appState.theme)
                 .accessibilityIdentifier("apiKeySetup.localServerMessage")
             }
         }
@@ -205,6 +209,7 @@ struct FoilApp: App {
                 canTransformHistoryTranscripts: appDelegate.appState.canTransformHistoryTranscripts,
                 showsHeader: true
             )
+            .foilAppearance(appDelegate.appState.theme)
         }
         .defaultSize(width: 620, height: 560)
 
@@ -1063,7 +1068,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         )
         window.title = "Welcome to \(AppBrand.name)"
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: onboardingView)
+        window.contentView = NSHostingView(rootView: onboardingView.foilAppearance(appState.theme))
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -1159,7 +1164,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         )
         window.title = AppBrand.name
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: appShellView)
+        window.contentView = NSHostingView(rootView: appShellView.foilAppearance(appState.theme))
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -1213,7 +1218,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = false
         panel.contentView = NSHostingView(
-            rootView: LiveAudioSignifierView(appState: appState)
+            rootView: LiveAudioSignifierView(appState: appState).foilAppearance(appState.theme)
         )
         return panel
     }
@@ -1286,6 +1291,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     self?.syncFloatingStatusPanels()
                 }
             )
+            .foilAppearance(appState.theme)
         )
         return panel
     }
