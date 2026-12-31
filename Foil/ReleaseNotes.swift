@@ -17,6 +17,14 @@ struct ReleaseNote: Equatable, Identifiable {
 enum ReleaseNotes {
     static let recent: [ReleaseNote] = [
         ReleaseNote(
+            title: "1.19.0",
+            date: "December 30, 2026",
+            highlights: [
+                "Choose a look for Foil in Settings → General → Theme. Start with Ink, try Brushed Aluminum, Folded Foil or Black Chrome, or choose System to match your Mac.",
+                "Your theme follows light and dark mode across the menu bar, Settings, History and the recording indicator."
+            ]
+        ),
+        ReleaseNote(
             title: "1.18.2",
             date: "December 27, 2026",
             highlights: [

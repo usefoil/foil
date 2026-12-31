@@ -817,7 +817,7 @@ struct MenuBarView: View {
         switch palette.finish {
         case .brushed: palette.headerText
         case .folded: palette.actionText
-        case .ink, .chrome: palette.text
+        case .ink, .chrome, .system: palette.text
         }
     }
 

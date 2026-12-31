@@ -24,8 +24,8 @@ final class FoilAppearanceTests: XCTestCase {
     }
 
     func testFinishIdentifiersAndDisplayOrder() {
-        XCTAssertEqual(FoilFinish.allCases.map(\.id), ["ink", "brushed", "folded", "chrome"])
-        XCTAssertEqual(FoilFinish.allCases.map(\.name), ["Ink", "Brushed Aluminum", "Folded Foil", "Black Chrome"])
+        XCTAssertEqual(FoilFinish.allCases.map(\.id), ["ink", "brushed", "folded", "chrome", "system"])
+        XCTAssertEqual(FoilFinish.allCases.map(\.name), ["Ink", "Brushed Aluminum", "Folded Foil", "Black Chrome", "System"])
     }
 
     func testMissingLegacyAndMalformedValuesFallBackWithoutWriting() throws {
@@ -107,15 +107,87 @@ final class FoilAppearanceTests: XCTestCase {
         XCTAssertEqual(store.writes, [FoilThemePreference.key])
         XCTAssertEqual(AppState(snapshotRoot: root, snapshotDefaults: store).theme.finish, .brushed)
     }
+
+    func testLiveFeedbackFollowsFinishThroughRecordingAndDelivery() throws {
+        let root = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let state = AppState(snapshotRoot: root, snapshotDefaults: try makeDefaults())
+        state.accessibilityState = .ready
+        state.microphoneState = .ready
+        state.apiKeyState = .ready
+        state.completeSetupCheck()
+
+        for scheme in [ColorScheme.light, .dark] {
+            for status in [AppState.Status.startingRecording, .recording, .transcribing, .idle] {
+                state.setStatus(status)
+                if status == .recording {
+                    state.recordingDuration = 62.5
+                    for _ in 0..<14 { state.recordAudioLevel(0.5) }
+                } else if status == .idle {
+                    state.recordPaste(.currentApp)
+                }
+                let context = "\(scheme), \(status)"
+                var meters = Set<Data>()
+                for finish in FoilFinish.allCases {
+                    state.theme.finish = finish
+                    let meter = try feedbackPixels(FoilMenuBarStatus(appState: state), state, scheme)
+                    meters.insert(meter)
+                    let indicator = LiveAudioSignifierView(appState: state).frame(width: 160, height: 48)
+                    let capsule = try feedbackPixels(indicator, state, scheme)
+                    let panel = try feedbackPixels(FloatingStatusView(appState: state), state, scheme)
+                    if status == .startingRecording || status == .transcribing {
+                        try checkProgressContrast(capsule, "\(finish) \(context)")
+                    }
+                    // System takes the user's accent. Other finishes use neutral metal and ink.
+                    if finish != .system {
+                        for pixels in [meter, capsule, panel] {
+                            let chroma = stride(from: 0, to: pixels.count, by: 4).map { i -> Int in
+                                let (r, g, b) = (pixels[i], pixels[i + 1], pixels[i + 2])
+                                return Int(max(r, g, b) - min(r, g, b))
+                            }.max() ?? 0
+                            XCTAssertLessThan(chroma, 32, "\(finish) \(context)")
+                        }
+                    }
+                    XCTAssertEqual(state.status, status)
+                    if status == .recording { XCTAssertEqual(state.formattedRecordingDuration, "1:02") }
+                }
+                XCTAssertEqual(meters.count, FoilFinish.allCases.count, context)
+            }
+        }
+    }
+
+    private func checkProgressContrast(_ pixels: Data, _ context: String) throws {
+        // Sample the icon slot inside the capsule, excluding the outline and level bars.
+        guard pixels.count == 160 * 48 * 4 else { return XCTFail("Unexpected indicator size") }
+        let luminances = (15..<33).flatMap { y in
+            (18..<36).map { x in
+                let i = (y * 160 + x) * 4
+                return luminance(Double(pixels[i]) / 255, Double(pixels[i + 1]) / 255, Double(pixels[i + 2]) / 255)
+            }
+        }
+        let darkest = try XCTUnwrap(luminances.min())
+        let lightest = try XCTUnwrap(luminances.max())
+        XCTAssertGreaterThanOrEqual((lightest + 0.05) / (darkest + 0.05), 3, context)
+    }
+
+    private func feedbackPixels<V: View>(_ view: V, _ state: AppState, _ scheme: ColorScheme) throws -> Data {
+        let content = view.fixedSize().foilAppearance(state.theme, contrast: .standard)
+            .environment(\.colorScheme, scheme)
+        let image = try XCTUnwrap(ImageRenderer(content: content).cgImage)
+        let buffer = try XCTUnwrap(CGContext(data: nil, width: image.width, height: image.height,
+            bitsPerComponent: 8, bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        buffer.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return Data(bytes: try XCTUnwrap(buffer.data), count: buffer.bytesPerRow * image.height)
+    }
     #endif
 
-    func testTextContrastAcrossFinishesAppearancesAndAccessibilitySettings() throws {
+    func testTextContrastAcrossFinishesAppearancesAndAccessibilitySettings() {
         for finish in FoilFinish.allCases {
             for scheme in [ColorScheme.light, .dark] {
                 for contrast in [ColorSchemeContrast.standard, .increased] {
                     let palette = FoilPalette(finish: finish, scheme: scheme, contrast: contrast)
                     let context = "\(finish.id) \(scheme) \(contrast)"
-                    XCTAssertEqual(palette.flat, finish == .ink || contrast == .increased, context)
+                    XCTAssertEqual(palette.flat, finish == .ink || finish == .system || contrast == .increased, context)
                     if palette.flat {
                         XCTAssertEqual(palette.surfaceColors, [palette.paper], context)
                         XCTAssertEqual(palette.grainOpacity, 0, context)
@@ -128,25 +200,25 @@ final class FoilAppearanceTests: XCTestCase {
                         XCTAssertEqual(palette.headerSecondary, palette.headerText, context)
                     }
                     for background in [palette.paper, palette.subtle] {
-                        try checkContrast(palette.text, on: background, context: context)
-                        try checkContrast(palette.secondary, on: background, context: context)
-                        try checkContrast(palette.success, on: background, context: context)
-                        try checkContrast(palette.warning, on: background, context: context)
+                        checkContrast(palette.text, on: background, scheme: scheme, context: context)
+                        checkContrast(palette.secondary, on: background, scheme: scheme, context: context)
+                        checkContrast(palette.success, on: background, scheme: scheme, context: context)
+                        checkContrast(palette.warning, on: background, scheme: scheme, context: context)
                     }
-                    try checkContrast(palette.actionText, on: palette.actionFill, context: context)
+                    checkContrast(palette.actionText, on: palette.actionFill, scheme: scheme, context: context)
                     for stop in palette.actionColors {
-                        try checkContrast(palette.actionText, on: stop, context: context)
+                        checkContrast(palette.actionText, on: stop, scheme: scheme, context: context)
                     }
                     if finish == .folded || palette.flat {
-                        try checkContrast(palette.headerText, on: palette.subtle, context: context)
-                        try checkContrast(palette.headerSecondary, on: palette.subtle, context: context)
+                        checkContrast(palette.headerText, on: palette.subtle, scheme: scheme, context: context)
+                        checkContrast(palette.headerSecondary, on: palette.subtle, scheme: scheme, context: context)
                     }
                     for (index, stop) in palette.surfaceColors.enumerated() {
                         // FoilSurface overlays black grain. Check bare and fully covered pixels.
                         for opacity in Set([0, palette.grainOpacity]) {
                             let location = "\(context) stop \(index) grain \(opacity)"
-                            try checkContrast(palette.headerText, on: stop, grain: opacity, context: location)
-                            try checkContrast(palette.headerSecondary, on: stop, grain: opacity, context: location)
+                            checkContrast(palette.headerText, on: stop, grain: opacity, scheme: scheme, context: location)
+                            checkContrast(palette.headerSecondary, on: stop, grain: opacity, scheme: scheme, context: location)
                         }
                     }
                 }
@@ -164,9 +236,17 @@ final class FoilAppearanceTests: XCTestCase {
             let writes = store.writes
             let light = FoilPalette(finish: preference.finish, scheme: .light, contrast: .standard)
             let dark = FoilPalette(finish: preference.finish, scheme: .dark, contrast: .standard)
-            XCTAssertNotEqual(light.surfaceColors, dark.surfaceColors)
-            XCTAssertEqual(light.text, dark.paper)
-            XCTAssertEqual(dark.text, light.paper)
+            if finish == .system {
+                var darkEnvironment = EnvironmentValues()
+                darkEnvironment.colorScheme = .dark
+                var lightEnvironment = EnvironmentValues()
+                lightEnvironment.colorScheme = .light
+                XCTAssertNotEqual(light.paper.resolve(in: lightEnvironment), dark.paper.resolve(in: darkEnvironment))
+            } else {
+                XCTAssertNotEqual(light.surfaceColors, dark.surfaceColors)
+                XCTAssertEqual(light.text, dark.paper)
+                XCTAssertEqual(dark.text, light.paper)
+            }
             XCTAssertTrue(lightSurfaces.insert(light.surfaceColors).inserted)
             XCTAssertTrue(darkSurfaces.insert(dark.surfaceColors).inserted)
             XCTAssertEqual(preference.finish, finish)
@@ -174,21 +254,61 @@ final class FoilAppearanceTests: XCTestCase {
         }
     }
 
-    private func checkContrast(_ foreground: Color, on background: Color, grain: Double = 0, context: String) throws {
-        let text = try luminance(foreground)
-        let surface = try luminance(background, grain: grain)
+    func testSystemFollowsNativeWindowLabelsAccentsAndSelection() {
+        for scheme in [ColorScheme.light, .dark] {
+            let palette = FoilPalette(finish: .system, scheme: scheme, contrast: .standard)
+            var environment = EnvironmentValues()
+            environment.colorScheme = scheme
+            let inset: NSColor
+            if #available(macOS 26, *) {
+                inset = .underPageBackgroundColor
+            } else {
+                inset = .controlBackgroundColor
+            }
+            let expected: [(Color, NSColor)] = [
+                (palette.paper, .windowBackgroundColor), (palette.text, .labelColor),
+                (palette.controlTint, .controlAccentColor), (palette.headerTint, .controlAccentColor),
+                (palette.subtle, inset), (palette.divider, .separatorColor),
+                (palette.actionFill, .selectedContentBackgroundColor)
+            ]
+            for (actual, native) in expected {
+                XCTAssertEqual(actual.resolve(in: environment), Color(nsColor: native).resolve(in: environment))
+            }
+        }
+    }
+
+    func testSystemSelectionStaysReadableWithLightAndDarkAccents() {
+        for fill in [Color.yellow, .orange, .purple, .gray, .black, .white, Color(white: 0.46)] {
+            let text = FoilPalette.selectionText(on: fill.resolve(in: EnvironmentValues()))
+            checkContrast(Color(nsColor: text), on: fill, scheme: .light, context: "Accent \(fill)")
+        }
+    }
+
+    private func checkContrast(_ foreground: Color, on background: Color, grain: Double = 0,
+                               scheme: ColorScheme, context: String) {
+        var environment = EnvironmentValues()
+        environment.colorScheme = scheme
+        let fg = foreground.resolve(in: environment)
+        let bg = background.resolve(in: environment)
+        XCTAssertEqual(bg.opacity, 1, context)
+        let alpha = Double(fg.opacity)
+        // AppKit labels are translucent. Include the underlying surface and any grain.
+        func blendedLuminance(_ opacity: Double) -> Double {
+            func channel(_ front: Float, _ back: Float) -> Double {
+                Double(front) * opacity + Double(back) * (1 - grain) * (1 - opacity)
+            }
+            return luminance(channel(fg.red, bg.red), channel(fg.green, bg.green), channel(fg.blue, bg.blue))
+        }
+        let text = blendedLuminance(alpha)
+        let surface = blendedLuminance(0)
         let ratio = (max(text, surface) + 0.05) / (min(text, surface) + 0.05)
         XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(context), foreground \(foreground)")
     }
 
-    private func luminance(_ color: Color, grain: Double = 0) throws -> Double {
-        let rgb = try XCTUnwrap(NSColor(color).usingColorSpace(.sRGB))
-        func linear(_ value: CGFloat) -> Double {
-            let channel = Double(value) * (1 - grain)
-            return channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
+    private func luminance(_ red: Double, _ green: Double, _ blue: Double) -> Double {
+        func linear(_ channel: Double) -> Double {
+            channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
         }
-        return 0.2126 * linear(rgb.redComponent)
-            + 0.7152 * linear(rgb.greenComponent)
-            + 0.0722 * linear(rgb.blueComponent)
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
 }

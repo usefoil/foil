@@ -13,8 +13,8 @@ output="$2"
 finish="${3:-all}"
 appearance="${4:-all}"
 case "$finish" in
-  all|ink|brushed|folded|chrome) ;;
-  *) echo 'Expected all, ink, brushed, folded or chrome.' >&2; exit 2 ;;
+  all|ink|brushed|folded|chrome|system) ;;
+  *) echo 'Expected all, ink, brushed, folded, chrome or system.' >&2; exit 2 ;;
 esac
 case "$appearance" in
   all|light|dark) ;;

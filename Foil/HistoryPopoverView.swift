@@ -565,7 +565,7 @@ struct HistoryPopoverView: View {
             .accessibilityLabel("More actions")
         }
         .buttonStyle(.plain)
-        .tint(palette.headerText)
+        .tint(palette.headerTint)
         .foilSectionHeader(palette)
         .accessibilityIdentifier("history.header")
     }

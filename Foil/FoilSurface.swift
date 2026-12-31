@@ -12,7 +12,7 @@ struct FoilSurface: View {
                 sidebar ? palette.subtle : palette.paper
             } else {
                 switch palette.finish {
-                case .ink:
+                case .ink, .system:
                     palette.paper
                 case .brushed:
                     LinearGradient(colors: palette.surfaceColors, startPoint: .leading, endPoint: .trailing)

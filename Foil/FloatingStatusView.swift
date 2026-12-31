@@ -11,6 +11,25 @@ enum LiveAudioLevelScale {
     }
 }
 
+/// The native Mac spinner derives its color from the window appearance,
+/// which can be the opposite of a metal surface's foreground.
+private struct RecordingProgressStyle: ProgressViewStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let tint: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: reduceMotion)) { context in
+            let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
+            Circle()
+                .trim(from: 0, to: 0.72)
+                .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .rotationEffect(.degrees(reduceMotion ? -90 : turn * 360))
+                .frame(width: 13, height: 13)
+        }
+        .frame(width: 16, height: 16)
+    }
+}
+
 struct LiveAudioSignifierView: View {
     @Environment(\.foilPalette) private var palette
     @Bindable var appState: AppState
@@ -56,23 +75,22 @@ struct LiveAudioSignifierView: View {
                 .font(.system(size: 14, weight: .semibold))
         case .recording:
             Circle()
-                .fill(.red)
-                .overlay { Circle().strokeBorder(palette.headerText, lineWidth: 1) }
-                .frame(width: 10, height: 10)
+                .fill(palette.headerTint)
+                .frame(width: 8, height: 8)
+                .frame(width: 16, height: 16)
+                .overlay { Circle().strokeBorder(palette.headerText, lineWidth: 1.5) }
         case .starting, .processing:
             ProgressView()
-                .controlSize(.small)
-                .tint(palette.headerText)
+                .progressViewStyle(RecordingProgressStyle(tint: palette.headerText))
         case .clipboard:
-            Image(systemName: "clipboard")
+            RecordingStatusBadge(symbol: "clipboard", tone: .warning, size: 20)
         case .unverified:
             Image(systemName: "paperplane")
         case .success:
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 16, weight: .semibold))
         case .error:
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 15, weight: .semibold))
+            RecordingStatusBadge(symbol: "exclamationmark.triangle.fill", tone: .warning, size: 20)
         }
     }
 
@@ -195,6 +213,47 @@ struct LiveAudioLevelBars: View {
     }
 }
 
+/// Warning colors are contrast-tested against paper. Keep the backing opaque
+/// even on the metal finishes, whose headers can invert the window appearance.
+struct RecordingStatusBadge: View {
+    @Environment(\.foilPalette) private var palette
+    let symbol: String
+    let tone: AppState.SessionTone
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.55, weight: .semibold))
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(foreground)
+            .frame(width: size, height: size)
+            .background {
+                switch tone {
+                case .active, .progress, .success:
+                    FoilActionSurface(palette: palette)
+                case .neutral:
+                    FoilSurface(palette: palette)
+                case .warning:
+                    palette.paper
+                }
+            }
+            .clipShape(Circle())
+            .overlay {
+                if tone == .warning || tone == .neutral {
+                    Circle().strokeBorder(foreground, lineWidth: 1)
+                }
+            }
+    }
+
+    private var foreground: Color {
+        switch tone {
+        case .active, .progress, .success: palette.actionText
+        case .neutral: palette.headerText
+        case .warning: palette.warning
+        }
+    }
+}
+
 struct FloatingStatusView: View {
     @Environment(\.foilPalette) private var palette
     @Bindable var appState: AppState
@@ -212,16 +271,8 @@ struct FloatingStatusView: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(sessionColor.opacity(0.16))
-                Image(systemName: session.systemImage)
-                    .font(.system(size: 15, weight: .semibold))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(palette.headerText)
-            }
-            .frame(width: 30, height: 30)
-            .accessibilityHidden(true)
+            RecordingStatusBadge(symbol: session.systemImage, tone: session.tone, size: 30)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
@@ -258,8 +309,7 @@ struct FloatingStatusView: View {
 
                 if showsProgress {
                     ProgressView()
-                        .controlSize(.small)
-                        .tint(palette.headerText)
+                        .progressViewStyle(RecordingProgressStyle(tint: palette.headerText))
                         .accessibilityLabel("Transcribing")
                         .accessibilityIdentifier("liveFeedback.progress")
                 }
@@ -310,21 +360,6 @@ struct FloatingStatusView: View {
         .accessibilitySortPriority(1)
         .keyboardShortcut(.cancelAction)
         .help("Dismiss live feedback")
-    }
-
-    private var sessionColor: Color {
-        switch session.tone {
-        case .neutral:
-            palette.headerText
-        case .active:
-            .red
-        case .progress:
-            .blue
-        case .success:
-            .green
-        case .warning:
-            .orange
-        }
     }
 
     private var showsProgress: Bool {

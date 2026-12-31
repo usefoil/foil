@@ -1615,6 +1615,7 @@ final class UITestingController {
             defer: false
         )
         window.title = "Foil UI Test"
+        window.isReleasedWhenClosed = false
         window.contentView = fixedHostingView(rootView: view, size: NSSize(width: 380, height: 560))
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -1624,6 +1625,12 @@ final class UITestingController {
 
     private func showUITestAppShellWindow(selection: FoilAppSection = .home) {
         activateUITestApplication()
+        // Match the app shell's routing and ownership when the user closes and reopens Settings.
+        FoilAppSection.request(selection)
+        if let uiTestAppShellWindow {
+            uiTestAppShellWindow.makeKeyAndOrderFront(nil)
+            return
+        }
         let view = FoilAppShellView(
             appState: appState,
             queuedPasteQueue: queuedPasteQueue,
@@ -1653,6 +1660,7 @@ final class UITestingController {
             defer: false
         )
         window.title = AppBrand.name
+        window.isReleasedWhenClosed = false
         window.contentView = fixedHostingView(rootView: view, size: NSSize(width: 940, height: 640))
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -1695,6 +1703,7 @@ final class UITestingController {
             defer: false
         )
         window.title = "History"
+        window.isReleasedWhenClosed = false
         window.contentView = fixedHostingView(rootView: view, size: NSSize(width: 620, height: 560))
         window.center()
         window.makeKeyAndOrderFront(nil)

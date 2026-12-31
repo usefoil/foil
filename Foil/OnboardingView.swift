@@ -452,7 +452,7 @@ struct OnboardingView: View {
             Text("Step \(currentStep + 1) of \(steps.count): \(steps[currentStep])")
                 .font(.callout.weight(.medium))
             ProgressView(value: Double(currentStep), total: Double(steps.count - 1))
-                .tint(palette.text)
+                .tint(palette.controlTint)
                 .accessibilityLabel("Setup progress")
         }
         .accessibilityIdentifier("onboarding.stepIndicator")

@@ -5,6 +5,57 @@ import CryptoKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// The menu bar can be light over one wallpaper and dark over another.
+/// Give the meter its own surface and let macOS style the adjacent text.
+struct FoilMenuBarStatus: View {
+    @Environment(\.foilPalette) private var palette
+    let appState: AppState
+
+    var body: some View {
+        switch appState.status {
+        case .startingRecording:
+            badge(.progress, label: appState.statusText)
+        case .recording:
+            HStack(spacing: 4) {
+                LiveAudioLevelBars(
+                    levels: appState.audioLevelHistory, phase: .recording,
+                    barCount: 5, height: 14, tint: palette.actionText
+                )
+                .padding(.horizontal, 6)
+                .frame(height: 18)
+                .background { FoilActionSurface(palette: palette).clipShape(Capsule()) }
+                Text(appState.formattedRecordingDuration)
+                    .monospacedDigit()
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Recording, \(appState.formattedRecordingDuration)")
+        case .transcribing:
+            HStack(spacing: 4) {
+                badge(.progress, label: appState.statusText)
+                Text("Sending")
+            }
+        case .error:
+            badge(.warning, label: appState.statusText)
+        case .idle:
+            if appState.needsSetupAttention {
+                badge(.warning, label: appState.statusText)
+            } else if let result = appState.transientResult {
+                switch result {
+                case .pasted(let delivery):
+                    badge(delivery.isVerified ? .success : .neutral, label: delivery.userMessage)
+                case .clipboardFallback:
+                    badge(.warning, label: appState.recordingResultLabel)
+                }
+            }
+        }
+    }
+
+    private func badge(_ tone: AppState.SessionTone, label: String) -> some View {
+        RecordingStatusBadge(symbol: appState.menuBarIcon, tone: tone, size: 18)
+            .accessibilityLabel(label)
+    }
+}
+
 // Only the status-item panel should close for a paste. NSApp.keyWindow
 // can be a different Foil window when the panel is nonactivating.
 private struct StudioWindowAnchor: NSViewRepresentable {
@@ -69,7 +120,8 @@ struct FoilApp: App {
             HStack(spacing: 3) {
                 Image(nsImage: FoilMenuMark.image)
                     .accessibilityLabel(AppBrand.name)
-                appDelegate.menuBarLabel
+                FoilMenuBarStatus(appState: appDelegate.appState)
+                    .foilAppearance(appDelegate.appState.theme)
                 if appDelegate.appState.wifiDictation.isRunning {
                     Image(systemName: "iphone.radiowaves.left.and.right")
                         .accessibilityLabel("iPhone dictation sharing on")
@@ -491,57 +543,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
     }
-    // MARK: - Menu bar label
-
-    @ViewBuilder
-    var menuBarLabel: some View {
-        switch appState.status {
-        case .startingRecording:
-            Image(systemName: appState.menuBarIcon)
-                .foregroundStyle(.blue)
-                .accessibilityLabel(appState.statusText)
-        case .recording:
-            HStack(spacing: 4) {
-                LiveAudioLevelBars(
-                    levels: appState.audioLevelHistory,
-                    phase: .recording,
-                    barCount: 5,
-                    height: 16,
-                    tint: .red
-                )
-                Text(appState.formattedRecordingDuration)
-                    .monospacedDigit()
-            }
-        case .transcribing:
-            HStack(spacing: 4) {
-                Image(systemName: appState.menuBarIcon)
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.blue)
-                Text("Sending")
-            }
-        case .error:
-            Image(systemName: appState.menuBarIcon)
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.orange)
-        case .idle:
-            switch appState.transientResult {
-            case .pasted:
-                Image(systemName: appState.menuBarIcon)
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.green)
-            case .clipboardFallback:
-                Image(systemName: appState.menuBarIcon)
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.orange)
-            case nil:
-                if appState.needsSetupAttention {
-                    Image(systemName: appState.menuBarIcon)
-                        .accessibilityLabel(appState.statusText)
-                }
-            }
-        }
-    }
-
     // MARK: - App lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {

@@ -7,13 +7,32 @@ struct FoilPalette: Equatable {
     let contrast: ColorSchemeContrast
 
     private var dark: Bool { scheme == .dark }
-    var flat: Bool { contrast == .increased || finish == .ink }
-    var paper: Color { dark ? Self.ink : .white }
-    var text: Color { dark ? .white : Self.ink }
-    var secondary: Color { contrast == .increased ? text : Color(foilRGB: dark ? 0xBFBFC3 : 0x535358) }
-    var subtle: Color { Color(foilRGB: dark ? 0x161618 : 0xF6F6F8) }
-    var divider: Color { contrast == .increased ? text : Color(foilRGB: dark ? 0x434348 : 0xD3D3D5) }
-    var outline: Color { contrast == .increased ? text : Color(foilRGB: dark ? 0x77777D : 0x98989E) }
+    private var system: Bool { finish == .system }
+    var flat: Bool { contrast == .increased || finish == .ink || system }
+
+    var paper: Color { system ? Color(nsColor: .windowBackgroundColor) : (dark ? Self.ink : .white) }
+    var text: Color { system ? Color(nsColor: .labelColor) : (dark ? .white : Self.ink) }
+    var secondary: Color {
+        if contrast == .increased { return text }
+        // secondaryLabelColor is too faint for captions on a light sidebar.
+        return system ? text.opacity(0.78) : Color(foilRGB: dark ? 0xBFBFC3 : 0x535358)
+    }
+    var subtle: Color {
+        guard system else { return Color(foilRGB: dark ? 0x161618 : 0xF6F6F8) }
+        // Before Tahoe the under-page color is translucent gray, unsuitable behind labels.
+        if #available(macOS 26, *) { return Color(nsColor: .underPageBackgroundColor) }
+        return Color(nsColor: .controlBackgroundColor)
+    }
+    var divider: Color {
+        if contrast == .increased { return text }
+        return system ? Color(nsColor: .separatorColor) : Color(foilRGB: dark ? 0x434348 : 0xD3D3D5)
+    }
+    var outline: Color {
+        if contrast == .increased { return text }
+        return system ? Color(nsColor: .tertiaryLabelColor) : Color(foilRGB: dark ? 0x77777D : 0x98989E)
+    }
+    var controlTint: Color { system ? Color(nsColor: .controlAccentColor) : text }
+    var headerTint: Color { system ? controlTint : headerText }
 
     private static let ink = Color(foilRGB: 0x0A0A0B)
     private var darkHeader: Bool {
@@ -21,20 +40,40 @@ struct FoilPalette: Equatable {
         return finish == .chrome || (finish == .folded && dark)
     }
 
-    var headerText: Color { darkHeader ? .white : Self.ink }
+    var headerText: Color { flat ? text : (darkHeader ? .white : Self.ink) }
     var headerSecondary: Color {
         if flat { return secondary }
         return darkHeader ? Color(foilRGB: 0xEEEEF0) : Color(foilRGB: 0x202023)
     }
     var success: Color { contrast == .increased ? text : Color(foilRGB: dark ? 0x8ADBB8 : 0x125632) }
     var warning: Color { contrast == .increased ? text : Color(foilRGB: dark ? 0xFFB99F : 0x952B1D) }
-    var actionFill: Color { !flat && finish == .folded ? .white : headerText }
-    var actionText: Color { darkHeader || (!flat && finish == .folded) ? Self.ink : .white }
+    var actionFill: Color {
+        if system { return Color(nsColor: .selectedContentBackgroundColor) }
+        return !flat && finish == .folded ? .white : headerText
+    }
+    var actionText: Color {
+        if system { return Self.systemActionText }
+        return darkHeader || (!flat && finish == .folded) ? Self.ink : .white
+    }
+
+    // Resolve the foreground alongside AppKit's live selection color, including
+    // bright accents like yellow. The two contrast ratios meet at ~0.179.
+    private static let systemActionText = Color(nsColor: NSColor(name: nil) { appearance in
+        var environment = EnvironmentValues()
+        environment.colorScheme = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
+        let fill = Color(nsColor: .selectedContentBackgroundColor).resolve(in: environment)
+        return selectionText(on: fill)
+    })
+
+    static func selectionText(on fill: Color.Resolved) -> NSColor {
+        let luminance = 0.2126 * fill.linearRed + 0.7152 * fill.linearGreen + 0.0722 * fill.linearBlue
+        return luminance > 0.179 ? .black : .white
+    }
 
     var actionColors: [Color] {
         guard !flat else { return [actionFill] }
         switch finish {
-        case .ink: return [actionFill]
+        case .ink, .system: return [actionFill]
         case .brushed: return [0x2C2C32, 0x080809].map(Color.init(foilRGB:))
         case .folded: return Self.pearl
         case .chrome:
@@ -53,7 +92,7 @@ struct FoilPalette: Equatable {
         guard !flat else { return [paper] }
         let stops: [UInt32]
         switch finish {
-        case .ink: return [paper]
+        case .ink, .system: return [paper]
         case .brushed:
             stops = dark
                 ? [0xA2A4A9, 0xDADCDF, 0xB6B8BD, 0xECECEF, 0xA6A8AE]
