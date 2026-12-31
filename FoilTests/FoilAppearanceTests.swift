@@ -107,6 +107,78 @@ final class FoilAppearanceTests: XCTestCase {
         XCTAssertEqual(store.writes, [FoilThemePreference.key])
         XCTAssertEqual(AppState(snapshotRoot: root, snapshotDefaults: store).theme.finish, .brushed)
     }
+
+    func testLiveFeedbackFollowsFinishThroughRecordingAndDelivery() throws {
+        let root = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let state = AppState(snapshotRoot: root, snapshotDefaults: try makeDefaults())
+        state.accessibilityState = .ready
+        state.microphoneState = .ready
+        state.apiKeyState = .ready
+        state.completeSetupCheck()
+
+        for scheme in [ColorScheme.light, .dark] {
+            for status in [AppState.Status.startingRecording, .recording, .transcribing, .idle] {
+                state.setStatus(status)
+                if status == .recording {
+                    state.recordingDuration = 62.5
+                    for _ in 0..<14 { state.recordAudioLevel(0.5) }
+                } else if status == .idle {
+                    state.recordPaste(.currentApp)
+                }
+                let context = "\(scheme), \(status)"
+                var meters = Set<Data>()
+                for finish in FoilFinish.allCases {
+                    state.theme.finish = finish
+                    let meter = try feedbackPixels(FoilMenuBarStatus(appState: state), state, scheme)
+                    meters.insert(meter)
+                    let indicator = LiveAudioSignifierView(appState: state).frame(width: 160, height: 48)
+                    let capsule = try feedbackPixels(indicator, state, scheme)
+                    let panel = try feedbackPixels(FloatingStatusView(appState: state), state, scheme)
+                    if status == .startingRecording || status == .transcribing {
+                        try checkProgressContrast(capsule, "\(finish) \(context)")
+                    }
+                    // System takes the user's accent. Other finishes use neutral metal and ink.
+                    if finish != .system {
+                        for pixels in [meter, capsule, panel] {
+                            let chroma = stride(from: 0, to: pixels.count, by: 4).map { i -> Int in
+                                let (r, g, b) = (pixels[i], pixels[i + 1], pixels[i + 2])
+                                return Int(max(r, g, b) - min(r, g, b))
+                            }.max() ?? 0
+                            XCTAssertLessThan(chroma, 32, "\(finish) \(context)")
+                        }
+                    }
+                    XCTAssertEqual(state.status, status)
+                    if status == .recording { XCTAssertEqual(state.formattedRecordingDuration, "1:02") }
+                }
+                XCTAssertEqual(meters.count, FoilFinish.allCases.count, context)
+            }
+        }
+    }
+
+    private func checkProgressContrast(_ pixels: Data, _ context: String) throws {
+        // Sample the icon slot inside the capsule, excluding the outline and level bars.
+        guard pixels.count == 160 * 48 * 4 else { return XCTFail("Unexpected indicator size") }
+        let luminances = (15..<33).flatMap { y in
+            (18..<36).map { x in
+                let i = (y * 160 + x) * 4
+                return luminance(Double(pixels[i]) / 255, Double(pixels[i + 1]) / 255, Double(pixels[i + 2]) / 255)
+            }
+        }
+        let darkest = try XCTUnwrap(luminances.min())
+        let lightest = try XCTUnwrap(luminances.max())
+        XCTAssertGreaterThanOrEqual((lightest + 0.05) / (darkest + 0.05), 3, context)
+    }
+
+    private func feedbackPixels<V: View>(_ view: V, _ state: AppState, _ scheme: ColorScheme) throws -> Data {
+        let content = view.fixedSize().foilAppearance(state.theme, contrast: .standard)
+            .environment(\.colorScheme, scheme)
+        let image = try XCTUnwrap(ImageRenderer(content: content).cgImage)
+        let buffer = try XCTUnwrap(CGContext(data: nil, width: image.width, height: image.height,
+            bitsPerComponent: 8, bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        buffer.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return Data(bytes: try XCTUnwrap(buffer.data), count: buffer.bytesPerRow * image.height)
+    }
     #endif
 
     func testTextContrastAcrossFinishesAppearancesAndAccessibilitySettings() {
@@ -221,20 +293,22 @@ final class FoilAppearanceTests: XCTestCase {
         XCTAssertEqual(bg.opacity, 1, context)
         let alpha = Double(fg.opacity)
         // AppKit labels are translucent. Include the underlying surface and any grain.
+        func blendedLuminance(_ opacity: Double) -> Double {
+            func channel(_ front: Float, _ back: Float) -> Double {
+                Double(front) * opacity + Double(back) * (1 - grain) * (1 - opacity)
+            }
+            return luminance(channel(fg.red, bg.red), channel(fg.green, bg.green), channel(fg.blue, bg.blue))
+        }
+        let text = blendedLuminance(alpha)
+        let surface = blendedLuminance(0)
+        let ratio = (max(text, surface) + 0.05) / (min(text, surface) + 0.05)
+        XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(context), foreground \(foreground)")
+    }
+
+    private func luminance(_ red: Double, _ green: Double, _ blue: Double) -> Double {
         func linear(_ channel: Double) -> Double {
             channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
         }
-        func luminance(_ opacity: Double) -> Double {
-            func channel(_ front: Float, _ back: Float) -> Double {
-                linear(Double(front) * opacity + Double(back) * (1 - grain) * (1 - opacity))
-            }
-            return 0.2126 * channel(fg.red, bg.red)
-                + 0.7152 * channel(fg.green, bg.green)
-                + 0.0722 * channel(fg.blue, bg.blue)
-        }
-        let text = luminance(alpha)
-        let surface = luminance(0)
-        let ratio = (max(text, surface) + 0.05) / (min(text, surface) + 0.05)
-        XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(context), foreground \(foreground)")
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
 }
