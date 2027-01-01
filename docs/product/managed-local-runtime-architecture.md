@@ -76,7 +76,7 @@ original audio format. Managed mode does not read or transmit a provider API key
 ## Reproducible packaging
 
 `scripts/managed-whisper-runtime.lock.json` records the immutable whisper.cpp
-v1.9.4 commit, official CMake release digest, and model revision/size/SHA-256.
+v1.9.6 commit, official CMake release digest, and model revision/size/SHA-256.
 `scripts/build-managed-whisper-runtime.sh` verifies tooling before execution,
 uses fresh ignored worktree caches, applies the owned lifecycle patch, builds
 arm64 and x86_64, and combines them with lipo. Models and executable artifacts are
