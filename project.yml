@@ -20,8 +20,8 @@ targets:
     settings:
       base:
         ENABLE_HARDENED_RUNTIME: YES
-        MARKETING_VERSION: "1.19.0"
-        CURRENT_PROJECT_VERSION: 63
+        MARKETING_VERSION: "1.19.1"
+        CURRENT_PROJECT_VERSION: 64
         PRODUCT_NAME: Foil
         PRODUCT_MODULE_NAME: Foil
         FOIL_APP_BUNDLE_IDENTIFIER: com.neonwatty.Foil
@@ -54,8 +54,8 @@ targets:
     settings:
       base:
         ENABLE_HARDENED_RUNTIME: YES
-        MARKETING_VERSION: "1.19.0"
-        CURRENT_PROJECT_VERSION: 63
+        MARKETING_VERSION: "1.19.1"
+        CURRENT_PROJECT_VERSION: 64
         PRODUCT_NAME: "Foil Dev"
         PRODUCT_MODULE_NAME: Foil
         PRODUCT_BUNDLE_IDENTIFIER: com.neonwatty.Foil.Dev

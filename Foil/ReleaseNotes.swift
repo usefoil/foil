@@ -17,6 +17,13 @@ struct ReleaseNote: Equatable, Identifiable {
 enum ReleaseNotes {
     static let recent: [ReleaseNote] = [
         ReleaseNote(
+            title: "1.19.1",
+            date: "January 1, 2027",
+            highlights: [
+                "This release fixes security issues in how Foil installs updates and loads dictation models on your Mac."
+            ]
+        ),
+        ReleaseNote(
             title: "1.19.0",
             date: "December 30, 2026",
             highlights: [
