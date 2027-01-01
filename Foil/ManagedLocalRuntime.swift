@@ -200,7 +200,7 @@ struct ManagedLocalStartupTraceDecoder {
                         stages.append(.metalCompileBegin)
                     } else if text == "ggml_metal_library_init: loaded embedded precompiled Metal library" {
                         stages.append(.metalPrecompiledReady)
-                    } else if text.range(of: #"^ggml_metal_library_compile_all: loaded 20 libraries from embedded data in [0-9]+\.[0-9]{3} sec \(max single = [0-9]+\.[0-9]{3} sec\)$"#,
+                    } else if text.range(of: #"^ggml_metal_library_compile_all: loaded [1-9][0-9]{0,2} libraries from embedded data in [0-9]+\.[0-9]{3} sec \(max single = [0-9]+\.[0-9]{3} sec\)$"#,
                                          options: .regularExpression) != nil {
                         stages.append(.metalCompileReady)
                     } else if text.hasPrefix("FOIL_STARTUP_STAGE "),

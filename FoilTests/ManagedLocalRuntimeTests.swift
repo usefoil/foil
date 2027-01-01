@@ -41,6 +41,7 @@ final class ManagedLocalRuntimeTests: XCTestCase {
         XCTAssertEqual(decoder.consume(Data("ggml_metal_library_init: using embedded metal library\n".utf8)), [.metalCompileBegin])
         XCTAssertEqual(decoder.consume(Data("ggml_metal_library_init: loaded embedded precompiled Metal library\n".utf8)), [.metalPrecompiledReady])
         XCTAssertEqual(decoder.consume(Data("ggml_metal_library_compile_all: loaded 20 libraries from embedded data in 25.123 sec (max single = 25.100 sec)\n".utf8)), [.metalCompileReady])
+        XCTAssertEqual(decoder.consume(Data("ggml_metal_library_compile_all: loaded 36 libraries from embedded data in 25.123 sec (max single = 25.100 sec)\n".utf8)), [.metalCompileReady])
     }
 
     func testStartupTraceDiscardsPathsTokensUnknownAndOversizedLines() {
@@ -51,6 +52,8 @@ final class ManagedLocalRuntimeTests: XCTestCase {
             + "FOIL_STARTUP_STAGE unknown\n"
             + "ggml_metal_library_init: using embedded metal library /private/secret\n"
             + "ggml_metal_library_compile_all: loaded 20 libraries from embedded data in /private/secret sec (max single = 25.100 sec)\n"
+            + "ggml_metal_library_compile_all: loaded 0 libraries from embedded data in 25.123 sec (max single = 25.100 sec)\n"
+            + "ggml_metal_library_compile_all: loaded 1000 libraries from embedded data in 25.123 sec (max single = 25.100 sec)\n"
             + "ggml_metal_library_compile_all: loaded 20 libraries from embedded data in 25.123 sec (max single = 25.100 sec) /private/secret\n"
             + String(repeating: "x", count: 100_000) + "FOIL_STARTUP_STAGE model_begin\n"
         XCTAssertTrue(decoder.consume(Data(noise.utf8)).isEmpty)

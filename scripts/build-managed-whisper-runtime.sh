@@ -38,7 +38,12 @@ source_commit="$(field source_commit)"
 if [[ ! -d "$cache/source/upstream/.git" ]]; then
   git clone --no-checkout "$(field source_repository)" "$cache/source/upstream"
 fi
-git -C "$cache/source/upstream" cat-file -e "$source_commit^{commit}"
+# A cache from a previous release may predate the locked revision.
+if ! git -C "$cache/source/upstream" cat-file -e "$source_commit^{commit}" 2>/dev/null; then
+  git -C "$cache/source/upstream" fetch --no-tags "$(field source_repository)" \
+    "$source_commit:refs/foil/managed-whisper/$source_commit"
+  git -C "$cache/source/upstream" cat-file -e "$source_commit^{commit}"
+fi
 git -C "$cache/source/upstream" fsck --no-reflogs
 source_dir="$(mktemp -d "$cache/source/build.XXXXXX")"
 git clone --shared --no-checkout "$cache/source/upstream" "$source_dir"

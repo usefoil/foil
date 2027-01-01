@@ -1,7 +1,7 @@
 {
   "source_repository": "https://github.com/ggml-org/whisper.cpp.git",
-  "source_commit": "927cfce34f31707e17f2bff35c349632fb9e2c3a",
-  "source_version": "1.9.4",
+  "source_commit": "96ec4d9823e9d0211944172da35f9f29134af990",
+  "source_version": "1.9.6",
   "cmake_url": "https://github.com/Kitware/CMake/releases/download/v4.1.1/cmake-4.1.1-macos-universal.tar.gz",
   "cmake_sha256": "3cd1da5341618645bdc85a3b99e273f29c4d48db2f545925a658db992e61f6f9",
   "cmake_checksum_authority": "https://api.github.com/repos/Kitware/CMake/releases/tags/v4.1.1",

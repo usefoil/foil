@@ -1,6 +1,6 @@
 Foil managed whisper runtime
 Upstream: https://github.com/ggml-org/whisper.cpp
-Version: v1.9.4, commit 927cfce34f31707e17f2bff35c349632fb9e2c3a
+Version: v1.9.6, commit 96ec4d9823e9d0211944172da35f9f29134af990
 Foil modifies the server's local request authorization, identity health response,
 and parent-lifetime behavior. The helper contains the following components.
 
