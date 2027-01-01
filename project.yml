@@ -7,7 +7,7 @@ options:
 packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
-    from: "2.6.0"
+    from: "2.11.2"
 targets:
   Foil:
     type: application
@@ -41,6 +41,7 @@ targets:
         NSLocalNetworkUsageDescription: "Foil receives encrypted dictation from your paired iPhone on Wi-Fi when you enable it."
         NSMicrophoneUsageDescription: "Foil needs microphone access to record audio for speech-to-text."
         NSAppleEventsUsageDescription: "Foil uses Apple Events only when you enable the setting to pause supported browser media in Chrome and Chromium while recording."
+        SUAllowsPackageUpdates: false
         SUFeedURL: "https://github.com/usefoil/foil/releases/latest/download/appcast.xml"
   FoilDev:
     type: application
@@ -73,6 +74,7 @@ targets:
         NSLocalNetworkUsageDescription: "Foil receives encrypted dictation from your paired iPhone on Wi-Fi when you enable it."
         NSMicrophoneUsageDescription: "Foil needs microphone access to record audio for speech-to-text."
         NSAppleEventsUsageDescription: "Foil uses Apple Events only when you enable the setting to pause supported browser media in Chrome and Chromium while recording."
+        SUAllowsPackageUpdates: false
         SUFeedURL: "https://github.com/usefoil/foil/releases/latest/download/appcast.xml"
   FoilE2E:
     type: tool

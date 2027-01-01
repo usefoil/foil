@@ -146,7 +146,9 @@ rm -f /tmp/foil-generate-appcast.out
     fail "xcodebuild should build with injected SUPublicEDKey"
   fi
 
-  embedded_key="$(defaults read "$tmpdir/DerivedData/Build/Products/Debug/Foil.app/Contents/Info.plist" SUPublicEDKey)"
+  built_info="$tmpdir/DerivedData/Build/Products/Debug/Foil.app/Contents/Info.plist"
+  [ "$(plutil -extract SUAllowsPackageUpdates raw -expect bool "$built_info")" = false ] || fail "Foil distributes app updates by DMG and should reject installer packages"
+  embedded_key="$(defaults read "$built_info" SUPublicEDKey)"
   [ "$embedded_key" = "$public_key" ] || fail "built app should contain injected SUPublicEDKey"
   printf '%s' "$embedded_key" | base64 --decode | wc -c | grep -Eq '^[[:space:]]*32$' || fail "injected SUPublicEDKey should decode to 32 bytes"
 )
