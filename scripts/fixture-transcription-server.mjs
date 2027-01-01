@@ -255,8 +255,7 @@ const server = http.createServer(async (request, response) => {
     if (!receipt.valid) {
       sendJSON(response, 400, {
         error: {
-          message: 'fixture transcription request did not match expected multipart WAV contract',
-          receipt
+          message: 'fixture transcription request did not match expected multipart WAV contract'
         }
       })
       return
@@ -267,8 +266,8 @@ const server = http.createServer(async (request, response) => {
     } else {
       sendText(response, 200, transcript)
     }
-  } catch (error) {
-    sendJSON(response, 500, { error: { message: String(error.message || error) } })
+  } catch {
+    sendJSON(response, 500, { error: { message: 'fixture transcription failed' } })
   }
 })
 
