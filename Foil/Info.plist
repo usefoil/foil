@@ -32,6 +32,8 @@
 	<string>Foil receives encrypted dictation from your paired iPhone on Wi-Fi when you enable it.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Foil needs microphone access to record audio for speech-to-text.</string>
+	<key>SUAllowsPackageUpdates</key>
+	<false/>
 	<key>SUFeedURL</key>
 	<string>https://github.com/usefoil/foil/releases/latest/download/appcast.xml</string>
 </dict>
